@@ -1,0 +1,174 @@
+<Window x:Class="ImeSync.LocalSharingWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="同期設定 - ImeDicSync" Icon="Assets/ImeSync.ico"
+        Width="760" Height="650" MinWidth="610" MinHeight="475"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
+        FontFamily="Yu Gothic UI" FontSize="14" Foreground="#1B2638" Background="#F3F5F8"
+        Closing="Window_Closing" Loaded="Window_Loaded">
+    <Window.Resources>
+        <ResourceDictionary Source="DictionaryDialogStyles.xaml" />
+    </Window.Resources>
+    <Grid Margin="13">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="SelectedDictionaryText" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,0,0,8"
+                   AutomationProperties.AutomationId="LocalSharingSelectedDictionary" />
+        <TabControl x:Name="SettingsTabs" Grid.Row="1" AutomationProperties.AutomationId="LocalSharingTabs">
+            <TabItem Header="同期先" AutomationProperties.AutomationId="LocalSharingPartnersTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="11">
+                        <TextBlock Text="現在の同期先" Style="{StaticResource DictionaryDialogSection}" />
+                        <Border Padding="7" Margin="0,0,0,9" Background="#F3F6FA" BorderBrush="{StaticResource DictionaryDialogLine}" BorderThickness="1">
+                            <Grid>
+                                <TextBlock x:Name="NoPartners" Text="同期先はありません" Foreground="{StaticResource DictionaryDialogMuted}" />
+                                <ListBox x:Name="PartnerList" DisplayMemberPath="Name" MaxHeight="120" Background="Transparent" Padding="0" BorderThickness="0"
+                                         SelectionChanged="LinkDraft_Changed" Visibility="Collapsed"
+                                         AutomationProperties.AutomationId="LocalSharingCurrentPartners" AutomationProperties.Name="現在の同期先" />
+                            </Grid>
+                        </Border>
+                        <Label Content="操作" Target="{Binding ElementName=LinkModePicker}" Style="{StaticResource DictionaryDialogLabel}" />
+                        <ComboBox x:Name="LinkModePicker" DisplayMemberPath="Name" SelectionChanged="LinkDraft_Changed"
+                                  AutomationProperties.AutomationId="LocalSharingMode" />
+                        <StackPanel x:Name="PeerFields" Margin="0,9,0,0">
+                            <Label Content="新しい同期先" Target="{Binding ElementName=PeerPicker}" Style="{StaticResource DictionaryDialogLabel}" />
+                            <ComboBox x:Name="PeerPicker" DisplayMemberPath="Name" SelectionChanged="LinkDraft_Changed"
+                                      AutomationProperties.AutomationId="LocalSharingPeer" />
+                            <TextBlock x:Name="NoAvailablePeers" Text="選べる未同期の辞書がありません。" Visibility="Collapsed"
+                                       Foreground="{StaticResource DictionaryDialogMuted}" />
+                        </StackPanel>
+                        <StackPanel x:Name="NewPeerFields" Margin="0,9,0,0" Visibility="Collapsed">
+                            <Label x:Name="NewPeerLabel" Content="新しい辞書名" Target="{Binding ElementName=NewPeerName}" Style="{StaticResource DictionaryDialogLabel}" />
+                            <TextBox x:Name="NewPeerName" TextChanged="LinkDraft_Changed" AutomationProperties.AutomationId="LocalSharingNewPeerName" />
+                        </StackPanel>
+                        <CheckBox x:Name="IncludeExisting" Content="既に登録されている単語も同期する" Margin="0,9,0,0"
+                                  Checked="LinkDraft_Changed" Unchecked="LinkDraft_Changed"
+                                  AutomationProperties.AutomationId="IncludeExistingWords" />
+                        <TextBlock x:Name="LinkPreviewText" Background="#F3F6FA" Padding="8" Margin="0,9,0,0" Visibility="Collapsed"
+                                   TextWrapping="Wrap" AutomationProperties.AutomationId="LocalSharingPreview" AutomationProperties.LiveSetting="Polite" />
+                        <Button x:Name="LinkButton" Margin="0,9,0,0" HorizontalAlignment="Right" Content="反映件数を確認"
+                                Style="{StaticResource DictionaryDialogPrimary}" Click="Link_Click"
+                                AutomationProperties.AutomationId="ApplyLocalSharing" />
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="ConflictsTab" Header="競合" AutomationProperties.AutomationId="LocalSharingConflictsTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="11">
+                        <TextBlock x:Name="NoConflicts" Text="選択した辞書の同期に競合はありません。" Foreground="{StaticResource DictionaryDialogMuted}" />
+                        <StackPanel x:Name="ConflictFields" Visibility="Collapsed">
+                            <Label Content="確認する単語" Target="{Binding ElementName=ConflictPicker}" Style="{StaticResource DictionaryDialogLabel}" />
+                            <ComboBox x:Name="ConflictPicker" DisplayMemberPath="Name" SelectionChanged="Conflict_Changed"
+                                      AutomationProperties.AutomationId="LocalConflictPicker" />
+                            <TextBlock x:Name="ConflictOriginal" Margin="0,9,0,0" TextWrapping="Wrap"
+                                       AutomationProperties.AutomationId="LocalConflictOriginal" />
+                            <Grid Margin="0,9,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Background="#F3F6FA" Padding="8" Margin="0,0,4,0">
+                                    <StackPanel>
+                                        <TextBlock x:Name="MicrosoftConflictName" Style="{StaticResource DictionaryDialogSection}" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="MicrosoftConflictText" TextWrapping="Wrap" AutomationProperties.AutomationId="LocalConflictMicrosoftValue" />
+                                    </StackPanel>
+                                </Border>
+                                <Border Grid.Column="1" Background="#F3F6FA" Padding="8" Margin="4,0,0,0">
+                                    <StackPanel>
+                                        <TextBlock x:Name="GoogleConflictName" Style="{StaticResource DictionaryDialogSection}" TextWrapping="Wrap" />
+                                        <TextBlock x:Name="GoogleConflictText" TextWrapping="Wrap" AutomationProperties.AutomationId="LocalConflictGoogleValue" />
+                                    </StackPanel>
+                                </Border>
+                            </Grid>
+                            <WrapPanel Margin="0,9,0,0" HorizontalAlignment="Right">
+                                <Button x:Name="KeepMicrosoft" Content="Microsoft IME案を採用" Margin="0,0,5,0" Click="KeepMicrosoft_Click"
+                                        AutomationProperties.AutomationId="ResolveConflictKeepMicrosoft" />
+                                <Button x:Name="KeepGoogle" Content="Google日本語入力案を採用" Click="KeepGoogle_Click"
+                                        AutomationProperties.AutomationId="ResolveConflictKeepGoogle" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem x:Name="RoutingTab" Header="送付先の保留" AutomationProperties.AutomationId="LocalSharingRoutingTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="11">
+                        <TextBlock x:Name="NoRouting" Text="送付先の設定は、Googleの同期先が複数あるMicrosoft IME辞書で利用できます。"
+                                   Foreground="{StaticResource DictionaryDialogMuted}" TextWrapping="Wrap" />
+                        <StackPanel x:Name="RoutingFields" Visibility="Collapsed">
+                            <TextBlock x:Name="RoutingScope" Style="{StaticResource DictionaryDialogSection}" TextWrapping="Wrap" />
+                            <TextBlock x:Name="NoPendingWords" Text="送付先を指定する単語はありません。"
+                                       Foreground="{StaticResource DictionaryDialogMuted}" />
+                            <StackPanel x:Name="PendingFields" Visibility="Collapsed">
+                                <Label Content="保留中の単語" Target="{Binding ElementName=PendingPicker}" Style="{StaticResource DictionaryDialogLabel}" />
+                                <ComboBox x:Name="PendingPicker" DisplayMemberPath="Name" SelectionChanged="Pending_Changed"
+                                          AutomationProperties.AutomationId="UnassignedLocalWordPicker" />
+                                <Label Content="この単語を送る辞書" Margin="0,7,0,0" Target="{Binding ElementName=RoutePicker}"
+                                       Style="{StaticResource DictionaryDialogLabel}" />
+                                <DockPanel>
+                                    <Button x:Name="SendButton" Content="送る" DockPanel.Dock="Right" Margin="5,0,0,0" Click="Send_Click"
+                                            Style="{StaticResource DictionaryDialogPrimary}" AutomationProperties.AutomationId="RouteLocalWord" />
+                                    <ComboBox x:Name="RoutePicker" DisplayMemberPath="Name" SelectionChanged="Route_Changed"
+                                              AutomationProperties.AutomationId="UnassignedWordDestination" />
+                                </DockPanel>
+                            </StackPanel>
+                            <Border BorderThickness="0,1,0,0" BorderBrush="{StaticResource DictionaryDialogLine}" Margin="0,12,0,8" />
+                            <Label Content="辞書の既定の送付先" Target="{Binding ElementName=DefaultPicker}" Style="{StaticResource DictionaryDialogLabel}" />
+                            <DockPanel>
+                                <Button x:Name="SaveDefault" Content="保存" DockPanel.Dock="Right" Margin="5,0,0,0" Click="Default_Click"
+                                        AutomationProperties.AutomationId="SaveDefaultLocalDestination" />
+                                <ComboBox x:Name="DefaultPicker" DisplayMemberPath="Name" SelectionChanged="Route_Changed"
+                                          AutomationProperties.AutomationId="DefaultLocalDestination" />
+                            </DockPanel>
+                            <TextBlock x:Name="DefaultHint" Text="保留中の単語にもこの設定を適用します。" Visibility="Collapsed"
+                                       Margin="0,5,0,0" Foreground="{StaticResource DictionaryDialogMuted}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+            <TabItem Header="辞書操作" AutomationProperties.AutomationId="LocalSharingDictionaryTab">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="11">
+                        <StackPanel x:Name="NativePathFields" Visibility="Collapsed" Margin="0,0,0,13">
+                            <Label Content="Microsoft IME辞書ファイル" Target="{Binding ElementName=NativePath}" Style="{StaticResource DictionaryDialogLabel}" />
+                            <DockPanel>
+                                <Button Content="パスをコピー" DockPanel.Dock="Right" Margin="5,0,0,0" Click="CopyPath_Click"
+                                        AutomationProperties.AutomationId="CopyMicrosoftDictionaryPath" />
+                                <TextBox x:Name="NativePath" IsReadOnly="True" AutomationProperties.AutomationId="MicrosoftDictionaryFilePath" />
+                            </DockPanel>
+                            <TextBlock Text="純正ツールの「ファイル」→「開く」でこのパスを指定します。" Margin="0,5,0,0"
+                                       TextWrapping="Wrap" Foreground="{StaticResource DictionaryDialogMuted}" />
+                            <Button Content="Microsoft IME辞書ツール" HorizontalAlignment="Left" Margin="0,6,0,0" Click="OpenTool_Click"
+                                    AutomationProperties.AutomationId="OpenMicrosoftDictionaryFromSharing" />
+                        </StackPanel>
+                        <TextBlock Text="辞書を削除" Style="{StaticResource DictionaryDialogSection}" />
+                        <TextBlock x:Name="DeleteUnavailable" Text="この辞書はここから削除できません。" Foreground="{StaticResource DictionaryDialogMuted}"
+                                   TextWrapping="Wrap" Visibility="Collapsed" />
+                        <StackPanel x:Name="DeleteFields">
+                            <CheckBox x:Name="IncludeCompanion" Content="作成時の同期相手も削除する" Margin="0,1,0,0"
+                                      Checked="DeleteDraft_Changed" Unchecked="DeleteDraft_Changed"
+                                      AutomationProperties.AutomationId="IncludeLinkedDictionaryInDelete" />
+                            <TextBlock x:Name="DeletePreviewText" Background="#F3F6FA" Padding="8" Margin="0,8,0,0" Visibility="Collapsed"
+                                       TextWrapping="Wrap" AutomationProperties.AutomationId="DeleteDictionaryPreview" AutomationProperties.LiveSetting="Polite" />
+                            <Button x:Name="DeleteDictionary" Content="削除対象を確認" HorizontalAlignment="Right" Margin="0,8,0,0"
+                                    Click="DeleteDictionary_Click" AutomationProperties.AutomationId="DeleteDictionary" />
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+        </TabControl>
+        <TextBlock x:Name="Status" Grid.Row="2" Margin="0,7,0,0" Visibility="Collapsed" TextWrapping="Wrap"
+                   Foreground="{StaticResource DictionaryDialogIssue}" AutomationProperties.AutomationId="LocalSharingStatus"
+                   AutomationProperties.LiveSetting="Polite" />
+        <DockPanel Grid.Row="3" Margin="0,8,0,0">
+            <Button x:Name="RefreshButton" Content="再読込" HorizontalAlignment="Left" DockPanel.Dock="Left" Click="Refresh_Click"
+                    AutomationProperties.AutomationId="ReloadLocalSharing" />
+            <Button x:Name="CloseButton" Content="閉じる" IsCancel="True" HorizontalAlignment="Right"
+                    AutomationProperties.AutomationId="CloseLocalSharing" />
+        </DockPanel>
+    </Grid>
+</Window>

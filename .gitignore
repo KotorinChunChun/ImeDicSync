@@ -1,0 +1,6 @@
+**/bin/
+**/obj/
+.probe/
+out/
+.vs/
+*.user

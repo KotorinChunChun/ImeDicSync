@@ -1,0 +1,67 @@
+<Window x:Class="ImeSync.CloudJoinWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="同期辞書に参加 - ImeDicSync" Icon="Assets/ImeSync.ico"
+        Width="600" Height="455" MinWidth="460" MinHeight="385"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
+        FontFamily="Yu Gothic UI" FontSize="14" Foreground="#1B2638" Background="#F3F5F8"
+        Loaded="Window_Loaded" Closing="Window_Closing">
+    <Window.Resources>
+        <ResourceDictionary Source="DictionaryDialogStyles.xaml" />
+    </Window.Resources>
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Border Padding="12" Background="White" BorderBrush="{StaticResource DictionaryDialogLine}" BorderThickness="1" CornerRadius="4">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <StackPanel x:Name="Inputs">
+                        <DockPanel>
+                            <Button x:Name="ReloadButton" DockPanel.Dock="Right" Content="一覧を再取得"
+                                    Margin="7,0,0,0" Click="Reload_Click" AutomationProperties.AutomationId="ReloadJoinCatalog" />
+                            <StackPanel VerticalAlignment="Center">
+                                <Label Content="同期先の辞書" Style="{StaticResource DictionaryDialogLabel}" Target="{Binding ElementName=ChannelPicker}" />
+                                <TextBlock x:Name="EndpointText" Foreground="{StaticResource DictionaryDialogMuted}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </DockPanel>
+                        <ComboBox x:Name="ChannelPicker" DisplayMemberPath="Name" Margin="0,4,0,0"
+                                  SelectionChanged="Channel_Changed" AutomationProperties.AutomationId="JoinChannel" />
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="3*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,4,0">
+                                <Label Content="このPCのIME" Style="{StaticResource DictionaryDialogLabel}" Target="{Binding ElementName=ImePicker}" />
+                                <ComboBox x:Name="ImePicker" DisplayMemberPath="Name" SelectionChanged="Ime_Changed"
+                                          AutomationProperties.AutomationId="JoinTargetIme" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="4,0,0,0">
+                                <Label Content="このPCの辞書" Style="{StaticResource DictionaryDialogLabel}" Target="{Binding ElementName=TargetPicker}" />
+                                <ComboBox x:Name="TargetPicker" DisplayMemberPath="Name" SelectionChanged="Target_Changed"
+                                          AutomationProperties.AutomationId="JoinTargetDictionary" />
+                            </StackPanel>
+                        </Grid>
+                        <StackPanel x:Name="NameFields" Margin="0,8,0,0">
+                            <Label Content="新しい辞書名" Style="{StaticResource DictionaryDialogLabel}" Target="{Binding ElementName=NameInput}" />
+                            <TextBox x:Name="NameInput" TextChanged="Draft_Changed" AutomationProperties.AutomationId="JoinNewDictionaryName" />
+                        </StackPanel>
+                        <CheckBox x:Name="IncludeExisting" Content="初回にこのPCの既存語も送信する" Margin="0,8,0,0"
+                                  Checked="Draft_Changed" Unchecked="Draft_Changed" AutomationProperties.AutomationId="JoinIncludeExistingWords" />
+                    </StackPanel>
+                    <TextBlock x:Name="Status" Margin="0,12,0,0" TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="CloudJoinStatus" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+        <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,10,0,0">
+            <Button x:Name="PreviewButton" Content="初回の件数を確認" Margin="0,0,8,0"
+                    Click="Preview_Click" AutomationProperties.AutomationId="PreviewCloudJoin" />
+            <Button x:Name="ApplyButton" Content="参加する" Margin="0,0,8,0"
+                    Click="Apply_Click" Style="{StaticResource DictionaryDialogPrimary}" AutomationProperties.AutomationId="ApplyCloudJoin" />
+            <Button x:Name="CloseButton" Content="閉じる" IsCancel="True" />
+        </StackPanel>
+    </Grid>
+</Window>

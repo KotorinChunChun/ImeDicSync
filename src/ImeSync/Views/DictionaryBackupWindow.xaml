@@ -1,0 +1,71 @@
+<Window x:Class="ImeSync.DictionaryBackupWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="/ImeDicSync;component/Assets/ImeSync.ico" Width="800" Height="530" MinWidth="620" MinHeight="375"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
+        FontFamily="Yu Gothic UI" FontSize="14" Foreground="#1B2638" Background="#F3F5F8"
+        Closing="Window_Closing" Loaded="Window_Loaded">
+    <Window.Resources>
+        <ResourceDictionary Source="/ImeDicSync;component/DictionaryDialogStyles.xaml" />
+    </Window.Resources>
+    <Grid Margin="13">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <Grid x:Name="Pickers" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="3*" />
+                <ColumnDefinition Width="10" />
+                <ColumnDefinition Width="2*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <Label Content="バックアップの世代" Target="{Binding ElementName=GenerationPicker}" Style="{StaticResource DictionaryDialogLabel}" />
+                <ComboBox x:Name="GenerationPicker" DisplayMemberPath="Name" SelectionChanged="Generation_Changed"
+                          AutomationProperties.AutomationId="DictionaryBackupGeneration" />
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <Label Content="復元先" Target="{Binding ElementName=TargetPicker}" Style="{StaticResource DictionaryDialogLabel}" />
+                <ComboBox x:Name="TargetPicker" DisplayMemberPath="Name" SelectionChanged="Target_Changed"
+                          AutomationProperties.AutomationId="DictionaryBackupTarget" />
+            </StackPanel>
+        </Grid>
+        <DataGrid x:Name="Differences" Grid.Row="1" AutoGenerateColumns="False" CanUserAddRows="False"
+                  CanUserDeleteRows="False" CanUserSortColumns="False" HeadersVisibility="Column" RowHeaderWidth="0"
+                  Background="White" BorderBrush="{StaticResource DictionaryDialogLine}" GridLinesVisibility="Horizontal"
+                  HorizontalGridLinesBrush="{StaticResource DictionaryDialogLine}" SelectionMode="Single"
+                  AutomationProperties.Name="復元できる差分" AutomationProperties.AutomationId="DictionaryBackupDifferences">
+            <DataGrid.Columns>
+                <DataGridTemplateColumn Width="50" Header="復元">
+                    <DataGridTemplateColumn.CellTemplate>
+                        <DataTemplate>
+                            <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      AutomationProperties.Name="{Binding SelectionName}"
+                                      IsEnabled="{Binding CanSelect}" IsChecked="{Binding Selected, Mode=TwoWay}"
+                                      Checked="Difference_Toggled" Unchecked="Difference_Toggled" />
+                        </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                </DataGridTemplateColumn>
+                <DataGridTextColumn Header="よみ" Width="*" IsReadOnly="True" Binding="{Binding Reading}" />
+                <DataGridTextColumn Header="単語" Width="*" IsReadOnly="True" Binding="{Binding Surface}" />
+                <DataGridTextColumn Header="品詞" Width="95" IsReadOnly="True" Binding="{Binding Part}" />
+                <DataGridTextColumn Header="現在のコメント" Width="*" IsReadOnly="True" Binding="{Binding CurrentComment}" />
+                <DataGridTextColumn Header="保存時のコメント" Width="*" IsReadOnly="True" Binding="{Binding SavedComment}" />
+                <DataGridTextColumn Header="復元内容" Width="1.55*" IsReadOnly="True" Binding="{Binding Result}" />
+            </DataGrid.Columns>
+        </DataGrid>
+        <Grid Grid.Row="2" Margin="0,8,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="Status" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,9,0"
+                       AutomationProperties.LiveSetting="Polite" AutomationProperties.AutomationId="DictionaryBackupStatus" />
+            <Button x:Name="RestoreButton" Grid.Column="1" Content="選んだ単語を復元" IsEnabled="False"
+                    Click="Restore_Click" Style="{StaticResource DictionaryDialogPrimary}" AutomationProperties.AutomationId="DictionaryBackupRestore" />
+            <Button Grid.Column="2" Content="閉じる" Margin="8,0,0,0" IsCancel="True" />
+        </Grid>
+    </Grid>
+</Window>

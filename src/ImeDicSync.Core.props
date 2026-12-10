@@ -1,0 +1,14 @@
+<Project>
+  <!--
+    Non-UI sources of the ImeDicSync app. The CLI and the checks compile these files directly,
+    so new core files only need to be placed under src/ImeSync (not added to each project).
+  -->
+  <PropertyGroup>
+    <ImeDicSyncCoreDirectory>$(MSBuildThisFileDirectory)ImeSync/</ImeDicSyncCoreDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(ImeDicSyncCoreDirectory)*.cs;$(ImeDicSyncCoreDirectory)Common/**/*.cs;$(ImeDicSyncCoreDirectory)Cloud/**/*.cs;$(ImeDicSyncCoreDirectory)Providers/**/*.cs"
+             Exclude="$(ImeDicSyncCoreDirectory)*Window.xaml.cs;$(ImeDicSyncCoreDirectory)App.xaml.cs;$(ImeDicSyncCoreDirectory)TrayHost.cs"
+             LinkBase="Core" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,380 @@
+<Window x:Class="ImeSync.MainWindow"
+        x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="辞書管理 - ImeDicSync"
+        Icon="Assets/ImeSync.ico"
+        Width="1120" Height="700" MinWidth="820" MinHeight="470"
+        WindowStartupLocation="CenterScreen" Background="#F3F5F8"
+        FontFamily="Yu Gothic UI" FontSize="14" Foreground="#1B2638"
+        UseLayoutRounding="True" Loaded="Window_Loaded" Closed="Window_Closed"
+        PreviewKeyDown="Window_PreviewKeyDown">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Ink" Color="#1B2638" />
+        <SolidColorBrush x:Key="Muted" Color="#4D5C71" />
+        <SolidColorBrush x:Key="Line" Color="#DCE2EB" />
+        <SolidColorBrush x:Key="Accent" Color="#164E91" />
+        <SolidColorBrush x:Key="Issue" Color="#8A3815" />
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="10,4" />
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="Background" Value="White" />
+            <Setter Property="Foreground" Value="{StaticResource Ink}" />
+            <Setter Property="BorderBrush" Value="#B5C3D4" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Background" Value="{StaticResource Accent}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Accent}" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="7,3" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="BorderBrush" Value="#B5C3D4" />
+            <Setter Property="MinHeight" Value="30" />
+        </Style>
+        <Style TargetType="ComboBox">
+            <Setter Property="Padding" Value="6,3" />
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="ImeTab" TargetType="TabItem">
+            <Setter Property="Padding" Value="12,7" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="TabHeaderBorder" Background="Transparent" BorderBrush="Transparent"
+                                BorderThickness="0,0,0,3" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="TabHeaderBorder" Property="Background" Value="#EFF4FA" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="TabHeaderBorder" Property="BorderBrush" Value="{StaticResource Accent}" />
+                                <Setter Property="Foreground" Value="{StaticResource Accent}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="Padding" Value="9,3" />
+            <Setter Property="Background" Value="#EEF2F7" />
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="MinHeight" Value="30" />
+        </Style>
+        <Style TargetType="DataGridCell">
+            <Setter Property="Padding" Value="8,0" />
+        </Style>
+        <Style x:Key="CellText" TargetType="TextBlock">
+            <Setter Property="Margin" Value="9,0,6,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid x:Name="InteractionPanel">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1">
+                <DockPanel Margin="8,4,8,0">
+                    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="0,0,0,4">
+                        <Button x:Name="CloudButton" Content="PC間同期" AutomationProperties.AutomationId="OpenCloudSettings"
+                                Click="Cloud_Click" Margin="0,0,5,0" />
+                        <Button x:Name="ReloadButton" Content="再読込" ToolTip="辞書を再読込"
+                                AutomationProperties.AutomationId="ReloadDictionaries" Click="Reload_Click" Margin="0,0,5,0" />
+                        <Button x:Name="SyncButton" Content="今すぐ同期" Style="{StaticResource PrimaryButton}"
+                                AutomationProperties.AutomationId="SyncNow" Click="Sync_Click" />
+                    </StackPanel>
+                    <TabControl x:Name="ImeTabs" SelectedIndex="0" SelectionChanged="ImeTabs_SelectionChanged"
+                                ItemContainerStyle="{StaticResource ImeTab}" AutomationProperties.Name="辞書のIME">
+                        <TabControl.Template>
+                            <ControlTemplate TargetType="TabControl">
+                                <TabPanel IsItemsHost="True" KeyboardNavigation.TabIndex="1" />
+                            </ControlTemplate>
+                        </TabControl.Template>
+                        <TabItem x:Name="MicrosoftTab" Header="Microsoft IME" AutomationProperties.AutomationId="MicrosoftImeTab" />
+                        <TabItem x:Name="GoogleTab" Header="Google日本語入力" AutomationProperties.AutomationId="GoogleImeTab" />
+                    </TabControl>
+                </DockPanel>
+            </Border>
+
+            <Grid Grid.Row="1" Margin="8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="224" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <ListBox x:Name="DictionaryList" BorderThickness="0" Padding="5"
+                                 AutomationProperties.AutomationId="DictionaryList" AutomationProperties.Name="辞書"
+                                 SelectionChanged="DictionaryList_SelectionChanged"
+                                 VirtualizingPanel.IsVirtualizing="True"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                            <ListBox.ItemContainerStyle>
+                                <Style TargetType="ListBoxItem">
+                                    <Setter Property="Padding" Value="8,7" />
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+                                    <Setter Property="AutomationProperties.ItemStatus" Value="{Binding ShareStatus}" />
+                                </Style>
+                            </ListBox.ItemContainerStyle>
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <StackPanel>
+                                        <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                        <DockPanel Margin="0,3,0,0">
+                                            <TextBlock DockPanel.Dock="Left" Text="{Binding WordCount}" Foreground="{StaticResource Muted}"
+                                                       FontSize="13" />
+                                            <StackPanel DockPanel.Dock="Right" HorizontalAlignment="Right" Orientation="Horizontal"
+                                                        Margin="8,0,0,0" ToolTip="{Binding ShareStatus}"
+                                                        AutomationProperties.Name="{Binding ShareStatus}">
+                                                <StackPanel.Style>
+                                                    <Style TargetType="StackPanel">
+                                                        <Setter Property="Visibility" Value="Visible" />
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsShared}" Value="False">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </StackPanel.Style>
+                                                <TextBlock Text="&#xE71B;" FontFamily="Segoe MDL2 Assets" FontSize="13"
+                                                           Foreground="{StaticResource Accent}" VerticalAlignment="Center" />
+                                                <TextBlock Text="{Binding ShareLabel}" Foreground="{StaticResource Accent}"
+                                                           FontSize="13" Margin="4,0,0,0" VerticalAlignment="Center" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </StackPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <TextBlock x:Name="EmptyDictionaries" Text="表示できる辞書がありません"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"
+                                   Foreground="{StaticResource Muted}" Visibility="Collapsed" />
+                        <Border Grid.Row="1" Padding="5" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+                            <StackPanel>
+                                <Grid Margin="0,0,0,4">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button x:Name="AddDictionaryButton" Content="＋ 辞書を追加" Padding="5,4" Margin="0,0,3,0"
+                                            AutomationProperties.AutomationId="AddDictionary" Click="AddDictionary_Click" />
+                                    <Button x:Name="SharingSettingsButton" Grid.Column="1" Content="同期設定" Padding="5,4" Margin="3,0,0,0"
+                                            AutomationProperties.AutomationId="ToggleLocalSharingSettings" Click="ToggleSharingSettings_Click" />
+                                </Grid>
+                                <UniformGrid Rows="1" Margin="0,0,0,4">
+                                    <Button x:Name="SyncSameNameButton" Content="Googleと同期" Padding="5,4" Margin="0,0,3,0"
+                                            AutomationProperties.AutomationId="SyncSameNamePeer"
+                                            ToolTipService.ShowOnDisabled="True" Click="SyncSameName_Click" />
+                                    <Button x:Name="DeleteDictionaryDirectButton" Content="辞書を削除" Padding="5,4" Margin="3,0,0,0"
+                                            AutomationProperties.AutomationId="DeleteDictionaryDirect"
+                                            ToolTipService.ShowOnDisabled="True" Click="DeleteDictionaryDirect_Click" />
+                                </UniformGrid>
+                                <Button x:Name="OpenMicrosoftTool" Content="Microsoft IME辞書ツール"
+                                        AutomationProperties.AutomationId="OpenMicrosoftDictionaryTool" Click="OpenMicrosoftTool_Click" />
+                                <Button x:Name="OpenGoogleTool" Content="Google辞書ツール" Visibility="Collapsed"
+                                        AutomationProperties.AutomationId="OpenGoogleDictionaryTool" Click="OpenGoogleTool_Click" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <Border Grid.Column="2" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4">
+                    <Grid Margin="8">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <DockPanel Margin="0,0,0,5">
+                            <Button x:Name="DictionaryActionsButton" DockPanel.Dock="Right" Content="操作 ▾" Margin="5,0,0,0"
+                                    AutomationProperties.AutomationId="DictionaryActions" Click="DictionaryActions_Click">
+                                <Button.ContextMenu>
+                                    <ContextMenu Placement="Bottom">
+                                        <MenuItem x:Name="WordStatusMenuItem" Header="単語の同期状況" Click="WordSyncStatus_Click" />
+                                        <Separator />
+                                        <MenuItem x:Name="BackupMenuItem" Header="バックアップ・復元" Click="DictionaryBackup_Click" />
+                                        <MenuItem x:Name="ExportMenuItem" Header="辞書を書き出す" Click="DictionaryExport_Click" />
+                                        <MenuItem Header="保留を確認" Click="DictionaryHold_Click" />
+                                        <Separator />
+                                        <MenuItem Header="同期設定の修復" Click="SettingsRepair_Click" AutomationProperties.AutomationId="OpenSettingsRepair" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                            </Button>
+                            <Button x:Name="CopyWordsButton" DockPanel.Dock="Right" Content="コピー" Margin="5,0,0,0"
+                                    AutomationProperties.AutomationId="CopyDictionaryWords" Click="CopyWords_Click" />
+                            <Button x:Name="DeleteButton" DockPanel.Dock="Right" Content="削除" Margin="5,0,0,0"
+                                    AutomationProperties.AutomationId="DeleteWord" Click="Delete_Click" />
+                            <Button x:Name="EditButton" DockPanel.Dock="Right" Content="編集" Margin="5,0,0,0"
+                                    AutomationProperties.AutomationId="EditWord" Click="Edit_Click" />
+                            <Label Content="検索" Padding="0,0,6,0" Target="{Binding ElementName=SearchInput}"
+                                   VerticalAlignment="Center" />
+                            <TextBox x:Name="SearchInput" AutomationProperties.AutomationId="SearchInput"
+                                     TextChanged="SearchInput_TextChanged" />
+                        </DockPanel>
+
+                        <Grid Grid.Row="1">
+                            <DataGrid x:Name="WordList" AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended"
+                                      SelectionUnit="FullRow" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                                      HorizontalGridLinesBrush="#E8ECF2" Background="White" BorderBrush="{StaticResource Line}"
+                                      RowHeight="29" AlternatingRowBackground="#F7F9FC" CanUserAddRows="False"
+                                      AutomationProperties.AutomationId="WordList" AutomationProperties.Name="登録単語"
+                                      SelectionChanged="WordList_SelectionChanged">
+                                <DataGrid.RowStyle>
+                                    <Style TargetType="DataGridRow">
+                                        <Setter Property="AutomationProperties.Name" Value="{Binding AutomationName}" />
+                                        <EventSetter Event="MouseDoubleClick" Handler="Edit_Click" />
+                                    </Style>
+                                </DataGrid.RowStyle>
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="よみ" Binding="{Binding Reading}" Width="1.2*"
+                                                        ElementStyle="{StaticResource CellText}" />
+                                    <DataGridTextColumn Header="単語" Binding="{Binding Surface}" Width="1.4*"
+                                                        ElementStyle="{StaticResource CellText}" />
+                                    <DataGridTextColumn Header="品詞" Binding="{Binding Part}" Width="0.75*"
+                                                        ElementStyle="{StaticResource CellText}" />
+                                    <DataGridTextColumn Header="コメント" Binding="{Binding Comment}" Width="1.2*"
+                                                        ElementStyle="{StaticResource CellText}" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                            <TextBlock x:Name="EmptyWords" Text="登録単語がありません" Foreground="{StaticResource Muted}"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"
+                                       Visibility="Collapsed" />
+                        </Grid>
+
+                        <Grid x:Name="WordEntryPanel" Grid.Row="2" Margin="0,5,0,0"
+                              PreviewKeyDown="Registration_PreviewKeyDown" LostKeyboardFocus="Registration_LostKeyboardFocus">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.1*" />
+                                <ColumnDefinition Width="1.2*" />
+                                <ColumnDefinition Width="0.9*" />
+                                <ColumnDefinition Width="1.1*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Label Content="よみ" Padding="0,0,0,2" Target="{Binding ElementName=ReadingInput}" />
+                            <Label Grid.Column="1" Content="単語" Padding="0,0,0,2" Target="{Binding ElementName=SurfaceInput}" />
+                            <Label Grid.Column="2" Content="品詞" Padding="0,0,0,2" Target="{Binding ElementName=PartInput}" />
+                            <Label Grid.Column="3" Content="コメント" Padding="0,0,0,2" Target="{Binding ElementName=CommentInput}" />
+                            <TextBox x:Name="ReadingInput" Grid.Row="1" Margin="0,0,6,0"
+                                     AutomationProperties.AutomationId="ReadingInput" TextChanged="AddInput_TextChanged" />
+                            <TextBox x:Name="SurfaceInput" Grid.Row="1" Grid.Column="1" Margin="0,0,6,0"
+                                     AutomationProperties.AutomationId="SurfaceInput" TextChanged="AddInput_TextChanged" />
+                            <ComboBox x:Name="PartInput" Grid.Row="1" Grid.Column="2" Margin="0,0,6,0"
+                                      AutomationProperties.AutomationId="PartInput"
+                                      DisplayMemberPath="Name" SelectionChanged="PartInput_SelectionChanged">
+                                <ComboBox.ItemContainerStyle>
+                                    <Style TargetType="ComboBoxItem">
+                                        <EventSetter Event="PreviewKeyDown" Handler="Registration_PreviewKeyDown" />
+                                    </Style>
+                                </ComboBox.ItemContainerStyle>
+                            </ComboBox>
+                            <TextBox x:Name="CommentInput" Grid.Row="1" Grid.Column="3" Margin="0,0,6,0"
+                                     AutomationProperties.AutomationId="CommentInput" />
+                            <StackPanel Grid.Row="1" Grid.Column="4" Orientation="Horizontal">
+                                <Button x:Name="CancelEditButton" Content="取り消す" Margin="0,0,6,0" Visibility="Collapsed"
+                                        AutomationProperties.AutomationId="CancelWordEdit" Click="CancelEdit_Click" />
+                                <Button x:Name="RegisterButton" Content="登録"
+                                        AutomationProperties.AutomationId="RegisterWord" Click="Register_Click"
+                                        Style="{StaticResource PrimaryButton}" />
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <Border Grid.Row="1" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
+            <DockPanel Margin="8,2" MinHeight="23">
+                <Button x:Name="StatusDetailsButton" Content="詳細" DockPanel.Dock="Right" Margin="5,0,0,0"
+                          MinHeight="23" Padding="7,0" Click="StatusDetails_Click"
+                        AutomationProperties.AutomationId="ShowStatusDetails" />
+                <Popup x:Name="StatusDetails" DockPanel.Dock="Right" Placement="Top" StaysOpen="False"
+                       PlacementTarget="{Binding ElementName=StatusDetailsButton}">
+                    <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="7" Width="440">
+                        <StackPanel>
+                            <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto">
+                                <ItemsControl x:Name="StatusMessageList" AutomationProperties.AutomationId="StatusMessages">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBlock Text="{Binding}" TextWrapping="Wrap" Foreground="{StaticResource Issue}" Margin="0,1" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                            <StackPanel x:Name="GoogleVersionPanel" Margin="0,4,0,2" Visibility="Collapsed">
+                                <TextBlock x:Name="GoogleVersionText" TextWrapping="Wrap" Margin="0,0,0,4"
+                                           AutomationProperties.AutomationId="GoogleVersionState" />
+                                <Button x:Name="ApproveGoogleVersionButton" Content="この版での書き込みを許可…" HorizontalAlignment="Left"
+                                        Padding="7,2" Click="ApproveGoogleVersion_Click"
+                                        AutomationProperties.AutomationId="ApproveGoogleVersion" />
+                            </StackPanel>
+                            <WrapPanel Margin="0,4,0,0">
+                                <Button x:Name="CopyMicrosoftDiagnosticsButton" Content="Microsoft IME辞書の診断をコピー"
+                                        Padding="7,2" Margin="0,0,8,0" Click="CopyDiagnostics_Click"
+                                        AutomationProperties.AutomationId="CopyMicrosoftDiagnostics" />
+                                <Button x:Name="CopyGoogleDiagnosticsButton" Content="Google辞書の診断をコピー"
+                                        Padding="7,2" Margin="0,0,8,0" Click="CopyDiagnostics_Click"
+                                        AutomationProperties.AutomationId="CopyGoogleDiagnostics" />
+                                <TextBlock x:Name="DiagnosticsStatus" VerticalAlignment="Center" TextWrapping="Wrap"
+                                           AutomationProperties.LiveSetting="Polite" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+                </Popup>
+                <TextBlock x:Name="StatusText" Text="辞書を読み込んでいます…" VerticalAlignment="Center" FontSize="13"
+                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                           AutomationProperties.AutomationId="StatusText" AutomationProperties.LiveSetting="Polite" />
+            </DockPanel>
+        </Border>
+
+        <Grid x:Name="ConfirmOverlay" Grid.RowSpan="2" Panel.ZIndex="2" Background="#70121B2E"
+              Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
+            <Border MaxWidth="475" MinWidth="400" HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="6" Padding="18">
+                <StackPanel>
+                    <TextBlock x:Name="ConfirmTitle" FontSize="19" FontWeight="SemiBold" />
+                    <TextBlock x:Name="ConfirmMessage" Margin="0,8,0,16" TextWrapping="Wrap"
+                               AutomationProperties.AutomationId="ConfirmSummary" />
+                    <CheckBox x:Name="ConfirmCompanion" Visibility="Collapsed" Margin="0,0,0,16"
+                              AutomationProperties.AutomationId="DeleteQuickDictionaryCompanion">
+                        <TextBlock x:Name="ConfirmCompanionText" TextWrapping="Wrap" />
+                    </CheckBox>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <Button x:Name="CancelAction" Content="キャンセル" Click="CancelAction_Click" Margin="0,0,8,0"
+                                AutomationProperties.AutomationId="CancelAction" />
+                        <Button x:Name="ConfirmAction" Style="{StaticResource PrimaryButton}" Click="ConfirmAction_Click"
+                                AutomationProperties.AutomationId="ConfirmAction" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

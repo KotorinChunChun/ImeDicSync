@@ -1,0 +1,52 @@
+<Window x:Class="ImeSync.SettingsRepairWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="/ImeDicSync;component/Assets/ImeSync.ico" Width="620" Height="425" MinWidth="530" MinHeight="350"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
+        FontFamily="Yu Gothic UI" FontSize="14" Foreground="#1B2638" Background="#F3F5F8"
+        Loaded="Window_Loaded" Closing="Window_Closing">
+    <Window.Resources>
+        <ResourceDictionary Source="/ImeDicSync;component/DictionaryDialogStyles.xaml" />
+    </Window.Resources>
+    <DockPanel Margin="13">
+        <DockPanel DockPanel.Dock="Bottom" LastChildFill="True" Margin="0,10,0,0">
+            <Button DockPanel.Dock="Right" Content="閉じる" IsCancel="True" Margin="8,0,0,0" />
+            <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+        <StackPanel x:Name="ConfirmationPanel" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="0,9,0,0">
+            <TextBlock x:Name="ConfirmationText" TextWrapping="Wrap" Foreground="{StaticResource DictionaryDialogIssue}" />
+            <StackPanel Orientation="Horizontal" Margin="0,5,0,0" HorizontalAlignment="Right">
+                <Button x:Name="CancelAction" Content="取り消す" Click="Cancel_Click" Margin="0,0,6,0" />
+                <Button x:Name="ApplyButton" Style="{StaticResource DictionaryDialogPrimary}" Click="Apply_Click" AutomationProperties.AutomationId="SettingsRepairApply" />
+            </StackPanel>
+        </StackPanel>
+        <Grid x:Name="Actions">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <DockPanel Margin="0,0,0,5">
+                <Button DockPanel.Dock="Right" Content="現在の設定を保存" Click="Backup_Click" AutomationProperties.AutomationId="SettingsRepairBackup" />
+                <TextBlock Text="同期設定のバックアップ" FontWeight="SemiBold" VerticalAlignment="Center" />
+            </DockPanel>
+            <DataGrid Grid.Row="1" x:Name="Backups" IsReadOnly="True" CanUserAddRows="False" CanUserDeleteRows="False"
+                      AutoGenerateColumns="False" SelectionMode="Single" SelectionUnit="FullRow" HeadersVisibility="Column"
+                      AutomationProperties.Name="同期設定のバックアップ一覧" BorderBrush="{StaticResource DictionaryDialogLine}" Background="White"
+                      SelectionChanged="Selection_Changed">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="保存日時" Width="*" Binding="{Binding SavedAt}" />
+                    <DataGridTextColumn Header="保存方法" Width="68" Binding="{Binding Kind}" />
+                    <DataGridTextColumn Header="PC内同期" Width="72" Binding="{Binding Backup.LinkCount}" />
+                    <DataGridTextColumn Header="接続先" Width="66" Binding="{Binding Backup.ConnectionCount}" />
+                    <DataGridTextColumn Header="PC間の辞書" Width="85" Binding="{Binding Backup.BindingCount}" />
+                </DataGrid.Columns>
+            </DataGrid>
+            <DockPanel Grid.Row="2" Margin="0,7,0,0" LastChildFill="False">
+                <Button DockPanel.Dock="Left" Content="管理データを初期化…" Click="Reset_Click" AutomationProperties.AutomationId="SettingsRepairReset" />
+                <Button x:Name="RestoreButton" DockPanel.Dock="Right" Content="選んだ設定を復元…" Click="Restore_Click" IsEnabled="False"
+                        AutomationProperties.AutomationId="SettingsRepairRestore" />
+            </DockPanel>
+        </Grid>
+    </DockPanel>
+</Window>

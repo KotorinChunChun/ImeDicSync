@@ -1,0 +1,47 @@
+<Window x:Class="ImeSync.DictionaryHoldWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="保留中の辞書 - ImeDicSync" Icon="/Assets/ImeSync.ico"
+        Width="720" Height="440" MinWidth="555" MinHeight="350" WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False" UseLayoutRounding="True" FontFamily="Yu Gothic UI" FontSize="14"
+        Foreground="#1B2638" Background="#F3F5F8" Loaded="LoadHold" Closing="Window_Closing">
+    <Window.Resources>
+        <ResourceDictionary Source="/DictionaryDialogStyles.xaml" />
+    </Window.Resources>
+    <Grid Margin="13">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ComboBox x:Name="DictionaryPicker" DisplayMemberPath="Name" SelectionChanged="Dictionary_Changed"
+                  AutomationProperties.Name="保留中の辞書" AutomationProperties.AutomationId="HeldDictionary" />
+        <DataGrid x:Name="Issues" Grid.Row="1" Margin="0,8,0,7" AutoGenerateColumns="False" IsReadOnly="True"
+                  CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single"
+                  SelectionChanged="Reason_Changed" AutomationProperties.Name="保留理由">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="対象辞書" Binding="{Binding Name}" Width="2*" />
+                <DataGridTextColumn Header="保留理由" Binding="{Binding Reason}" Width="5*">
+                    <DataGridTextColumn.ElementStyle>
+                        <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>
+                    </DataGridTextColumn.ElementStyle>
+                </DataGridTextColumn>
+            </DataGrid.Columns>
+        </DataGrid>
+        <StackPanel Grid.Row="2">
+            <TextBox x:Name="ToolPath" IsReadOnly="True" Visibility="Collapsed" Margin="0,0,0,6"
+                     AutomationProperties.Name="純正辞書ツールで開く辞書ファイル" />
+            <TextBlock x:Name="Status" TextWrapping="Wrap" Foreground="{StaticResource DictionaryDialogMuted}"
+                       AutomationProperties.LiveSetting="Polite" Margin="0,0,0,7" />
+        </StackPanel>
+        <DockPanel Grid.Row="3" LastChildFill="False">
+            <Button x:Name="OpenTool" DockPanel.Dock="Left" Content="辞書ツールを開く" Click="Open_Click"
+                    AutomationProperties.AutomationId="OpenHeldDictionaryTool" />
+            <Button DockPanel.Dock="Right" Content="閉じる" IsCancel="True" />
+            <Button x:Name="Recheck" DockPanel.Dock="Right" Margin="0,0,7,0" Content="保存後に再確認"
+                    Style="{StaticResource DictionaryDialogPrimary}" Click="Recheck_Click"
+                    AutomationProperties.AutomationId="RecheckHeldDictionary" />
+        </DockPanel>
+    </Grid>
+</Window>

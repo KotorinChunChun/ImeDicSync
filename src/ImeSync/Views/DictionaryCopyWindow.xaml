@@ -1,0 +1,60 @@
+<Window x:Class="ImeSync.DictionaryCopyWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Icon="/ImeDicSync;component/Assets/ImeSync.ico" Width="730" SizeToContent="Height" MinWidth="535" MinHeight="185"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" UseLayoutRounding="True"
+        FontFamily="Yu Gothic UI" FontSize="14" Foreground="#1B2638" Background="#F3F5F8"
+        Loaded="Window_Loaded" Closing="Window_Closing" Closed="Window_Closed">
+    <Window.Resources>
+        <ResourceDictionary Source="/ImeDicSync;component/DictionaryDialogStyles.xaml" />
+    </Window.Resources>
+    <DockPanel Margin="11">
+        <StackPanel DockPanel.Dock="Top" x:Name="Settings">
+            <TextBlock x:Name="SourceName" FontWeight="SemiBold" TextWrapping="Wrap" />
+            <StackPanel Orientation="Horizontal" Margin="0,7,0,7">
+                <RadioButton x:Name="SelectedScope" Content="選択した単語" GroupName="Scope" Checked="Input_Changed"
+                             VerticalContentAlignment="Center" AutomationProperties.AutomationId="CopySelectedWords" />
+                <RadioButton x:Name="AllScope" Content="辞書全体" GroupName="Scope" Checked="Input_Changed" Margin="18,0,0,0"
+                             VerticalContentAlignment="Center" AutomationProperties.AutomationId="CopyAllWords" />
+            </StackPanel>
+            <DockPanel>
+                <Label Content="コピー先" Target="{Binding ElementName=Destination}" VerticalAlignment="Center" Padding="0,0,7,0" />
+                <Button Content="再確認" DockPanel.Dock="Right" Margin="5,0,0,0" Click="Preview_Click" />
+                <ComboBox x:Name="Destination" DisplayMemberPath="Name" IsSynchronizedWithCurrentItem="False"
+                          SelectionChanged="Destination_Changed" AutomationProperties.AutomationId="CopyDestination" />
+            </DockPanel>
+            <TextBlock x:Name="Summary" Margin="0,8,0,5" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+        <DockPanel DockPanel.Dock="Bottom" LastChildFill="True" Margin="0,7,0,0">
+            <Button x:Name="ApplyButton" DockPanel.Dock="Right" Content="コピーする" IsEnabled="False" Click="Copy_Click"
+                    Style="{StaticResource DictionaryDialogPrimary}" AutomationProperties.AutomationId="ApplyWordCopy"/>
+            <Button DockPanel.Dock="Right" Content="閉じる" IsCancel="True" Margin="5,0,5,0"/>
+            <TextBlock x:Name="Status" VerticalAlignment="Center" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+        <ListBox x:Name="SkipList" DockPanel.Dock="Bottom" Visibility="Collapsed" Margin="0,4,0,0" MaxHeight="82" Focusable="False"
+                 BorderThickness="0" Foreground="{StaticResource DictionaryDialogIssue}" AutomationProperties.Name="コピーできない語" />
+        <DockPanel x:Name="DecisionPanel" Visibility="Collapsed">
+            <TextBlock DockPanel.Dock="Top" Text="差分ごとに残す内容を選択" FontWeight="SemiBold" Margin="0,0,0,4"/>
+            <ListBox x:Name="ConflictsList" MaxHeight="290" BorderBrush="{StaticResource DictionaryDialogLine}"
+                     ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch"
+                     VirtualizingPanel.IsVirtualizing="True" AutomationProperties.AutomationId="CopyConflicts">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="3,4">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                            <ListBox ItemsSource="{Binding Options}" SelectedItem="{Binding Choice, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                     BorderThickness="0" Margin="0,2,0,0" IsSynchronizedWithCurrentItem="False"
+                                     AutomationProperties.Name="{Binding Name}" HorizontalContentAlignment="Stretch">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Name}" TextWrapping="Wrap"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </DockPanel>
+    </DockPanel>
+</Window>
