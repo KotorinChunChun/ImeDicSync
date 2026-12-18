@@ -76,13 +76,19 @@
                     <StackPanel Margin="13">
                         <Label Content="保存済みの接続先" Padding="0,0,0,3" Target="{Binding ElementName=ConnectionPicker}" />
                         <DockPanel>
-                            <Button x:Name="StopButton" DockPanel.Dock="Right" Content="停止"
+                            <Button x:Name="StopButton" DockPanel.Dock="Right" Content="一時停止"
                                     AutomationProperties.AutomationId="StopCloudConnection" Margin="8,0,0,0" Click="Stop_Click" />
+                            <Button x:Name="DisconnectButton" DockPanel.Dock="Right" Content="接続解除" Margin="8,0,0,0"
+                                    Click="Disconnect_Click" />
                             <Button x:Name="ActivateButton" DockPanel.Dock="Right" Content="この接続先に切り替える"
                                     AutomationProperties.AutomationId="ActivateCloudConnection" Margin="8,0,0,0" Click="Activate_Click" />
                             <ComboBox x:Name="ConnectionPicker" DisplayMemberPath="Display" SelectionChanged="Connection_SelectionChanged"
                                       AutomationProperties.AutomationId="SavedCloudConnections" />
                         </DockPanel>
+                        <WrapPanel x:Name="CloudFirstSteps" Margin="0,8,0,0" Visibility="Collapsed">
+                            <Button Content="このPCの辞書から始める" Click="SetUpLocalDictionaries_Click" Margin="0,0,6,0" />
+                            <Button Content="別のPCの辞書を受け取る" Click="JoinCloudDictionary_Click" />
+                        </WrapPanel>
                         <StackPanel x:Name="EncryptionPanel" Margin="0,11,0,0" Visibility="Collapsed">
                             <TextBlock Text="暗号化" FontWeight="SemiBold" />
                             <TextBlock x:Name="EncryptionStatusText" Margin="0,3,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
@@ -197,7 +203,7 @@
                                    VerticalAlignment="Center" Foreground="{StaticResource Muted}" />
                     </Grid>
                     <StackPanel Grid.Row="1" Margin="0,10,0,0">
-                        <Button x:Name="JoinCloudDictionaryButton" Content="同期辞書に参加" HorizontalAlignment="Right"
+                        <Button x:Name="JoinCloudDictionaryButton" Content="別のPCの辞書を受け取る" HorizontalAlignment="Right"
                                 AutomationProperties.AutomationId="JoinCloudDictionary" Click="JoinCloudDictionary_Click" />
                         <Label Content="各PCで共通の同期名" Padding="0,0,0,3" Target="{Binding ElementName=BindingName}" />
                         <DockPanel>

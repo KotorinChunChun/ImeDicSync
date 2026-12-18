@@ -75,7 +75,10 @@ internal sealed partial class CloudSyncService
         }
         return new CloudSettingsView(active?.Connection, profile.Endpoints.Select(item => item.Connection).ToArray(),
             active?.Lanes.Where(lane => lane.Enabled).Select(lane => lane.Binding).ToArray() ?? [],
-            dictionaries, conflicts, messages.Distinct().ToArray());
+            dictionaries, conflicts, messages.Distinct().ToArray())
+        {
+            Paused = profile.Endpoints.FirstOrDefault(item => item.Connection.Id == profile.PausedId)?.Connection
+        };
     }
 
     internal IReadOnlyDictionary<DictionaryId, DictionarySyncProgress> Progress(IReadOnlyList<ImeDictionary> dictionaries)
@@ -174,7 +177,10 @@ internal sealed partial class CloudSyncService
                     : lane with { NeedsRebase = true }).ToArray() };
             }).ToArray();
         }
-        Persist(new CloudProfile(id, endpoints));
+        Persist(new CloudProfile(id, endpoints.Select(endpoint => endpoint with
+        {
+            Lanes = endpoint.Lanes.Select(lane => lane.PausedWords is null ? lane : lane with { PausedWords = null }).ToArray()
+        }).ToArray()));
     }
 
     public void Bind(DictionaryId dictionary, ImeDictionary? model, string? name, bool includeExisting,

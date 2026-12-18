@@ -4,7 +4,11 @@ using System.Text.Json;
 namespace ImeSync;
 
 internal sealed record WordSyncStage(string? SyncName, string Site, string? Device, ImeKind? Ime,
-    string Status, DateTimeOffset? ConfirmedAt, bool? Deleted = null);
+    string Status, DateTimeOffset? ConfirmedAt, bool? Deleted = null)
+{
+    public string? DeviceId { get; init; }
+    public string? DeviceAlias { get; init; }
+}
 internal sealed record WordSyncStatus(IReadOnlyList<WordSyncStage> Stages, IReadOnlyList<string> Messages);
 
 internal sealed partial class CloudSyncService
@@ -155,7 +159,7 @@ internal sealed partial class CloudSyncService
                 var evidence = packet.Lanes.Single(entry => entry.Channel == Channel(name)).Operations;
                 int verified = stored ? current.Aggregate(BothImes, (flags, operation) =>
                     flags & evidence.GetValueOrDefault(operation.Id)) : 0;
-                AddImeStages(stages, name, "peer", $"PC-{key[..8]}", verified, packet.CheckedAt, deleted);
+                AddImeStages(stages, name, "peer", $"PC-{key[..8]}", verified, packet.CheckedAt, deleted, key);
             }
         }
 
@@ -197,18 +201,18 @@ internal sealed partial class CloudSyncService
     }
 
     private static void AddImeStages(List<WordSyncStage> stages, string? name, string site, string? peer,
-        int imes, DateTimeOffset? checkedAt, bool? deleted)
+        int imes, DateTimeOffset? checkedAt, bool? deleted, string? deviceId = null)
     {
         foreach (var ime in Enum.GetValues<ImeKind>())
         {
             bool confirmed = (imes & Flag(ime)) != 0;
             stages.Add(new WordSyncStage(name, site, peer, ime,
                 !confirmed ? "unconfirmed" : deleted == true ? "absent" : "present",
-                confirmed ? checkedAt : null, deleted));
+                confirmed ? checkedAt : null, deleted) { DeviceId = deviceId });
         }
     }
 
-    private string ReceiptDevice()
+    internal string ReceiptDevice()
     {
         string directory = Path.GetDirectoryName(path)!;
         string identity = Path.Combine(directory, "word-receipt-device");

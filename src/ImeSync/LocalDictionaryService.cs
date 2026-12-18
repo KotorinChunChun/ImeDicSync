@@ -26,6 +26,7 @@ internal sealed partial class LocalDictionaryService : IDisposable
         store = new SyncProfileStore(stateDirectory);
         recovery = new SettingsRecoveryStore(stateDirectory);
         backups = new DictionaryBackupStore(stateDirectory);
+        preferences = new UserPreferencesStore(stateDirectory);
         cloud = cloudSync ?? new CloudSyncService(stateDirectory);
         this.needsGoogleReload = needsGoogleReload;
         this.reloadGoogle = reloadGoogle;
@@ -81,6 +82,16 @@ internal sealed partial class LocalDictionaryService : IDisposable
         var profile = store.Read();
         var native = DictionaryWordFormat.ForWrite(id.Ime, word);
         var status = cloud.WordStatus(id, native, ToState(ReadDictionaries(), profile), profile);
+        try
+        {
+            var aliases = preferences.Read().DeviceAliases;
+            status = status with { Stages = status.Stages.Select(stage => stage.DeviceId is { } device
+                ? stage with { DeviceAlias = aliases.GetValueOrDefault(device) } : stage).ToArray() };
+        }
+        catch (Exception error) when (error is System.IO.IOException or System.Text.Json.JsonException or UnauthorizedAccessException)
+        {
+            status = status with { Messages = [.. status.Messages, "PCの表示名を読み込めませんでした。"] };
+        }
         if (id.Ime != ImeKind.Microsoft || providers[ImeKind.Microsoft] is not MicrosoftDictionaryProvider microsoft)
         {
             return status;
@@ -118,6 +129,20 @@ internal sealed partial class LocalDictionaryService : IDisposable
     public Task<CloudSettingsView> ActivateCloudConnectionAsync(string? id) => Run(() =>
     {
         cloud.Activate(id, ReadDictionaries().Dictionaries);
+        return CloudState();
+    });
+
+    public Task<CloudSettingsView> PauseCloudAsync() => Run(() =>
+    {
+        cloud.Pause(ReadDictionaries().Dictionaries);
+        return CloudState();
+    });
+
+    public Task<CloudResumePreview> PreviewResumeCloudAsync() => Run(() => cloud.PreviewResume(ReadDictionaries().Dictionaries));
+
+    public Task<CloudSettingsView> ResumeCloudAsync(bool includeChanges, string? fingerprint = null) => Run(() =>
+    {
+        cloud.Resume(ReadDictionaries().Dictionaries, includeChanges, fingerprint);
         return CloudState();
     });
 

@@ -35,7 +35,7 @@
                     IsDefault="True" Style="{StaticResource DictionaryDialogPrimary}" Click="RefreshClick" />
         </Grid>
         <DataGrid x:Name="Stages" Grid.Row="1" AutoGenerateColumns="False" IsReadOnly="True"
-                  CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
+                  SelectionMode="Single" SelectionChanged="Stages_SelectionChanged" CanUserAddRows="False" HeadersVisibility="Column" GridLinesVisibility="Horizontal"
                   AutomationProperties.AutomationId="WordSyncStages" AutomationProperties.Name="辞書の確認結果">
             <DataGrid.Columns>
                 <DataGridTextColumn Header="同期名" Binding="{Binding Channel}" Width="*" />
@@ -47,6 +47,8 @@
         </DataGrid>
         <DockPanel Grid.Row="2" Margin="0,8,0,0">
             <Button DockPanel.Dock="Right" Content="閉じる" IsCancel="True" Margin="8,0,0,0" />
+            <Button x:Name="AliasButton" DockPanel.Dock="Right" Content="PC表示名を編集" Click="Alias_Click"
+                    IsEnabled="False" Margin="8,0,0,0" />
             <TextBlock x:Name="Messages" TextWrapping="Wrap" VerticalAlignment="Center"
                        Foreground="{StaticResource DictionaryDialogMuted}" AutomationProperties.AutomationId="WordSyncMessage" />
         </DockPanel>

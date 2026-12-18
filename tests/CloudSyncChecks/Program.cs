@@ -37,6 +37,7 @@ internal static class Program
             await WordReceiptChecks.RunAsync(temporary.CreateSubdirectory("receipts"));
             await FormatChecks.RunAsync(temporary.CreateSubdirectory("format"));
             TestGitHubAppConnection(temporary.CreateSubdirectory("app-account"));
+            await CheckPause(temporary.CreateSubdirectory("pause"));
             Console.WriteLine(live ? "接続先　GitHubの試験用非公開リポジトリ" : "接続先　隔離した同期フォルダー");
             await TestAsync(temporary, live, repository, branch, token);
         }
@@ -61,6 +62,45 @@ internal static class Program
             }
         }
         return result;
+    }
+
+    private static async Task CheckPause(DirectoryInfo root)
+    {
+        var shared = root.CreateSubdirectory("data").FullName;
+        using var a = new TestReplica(root.CreateSubdirectory("a").FullName, ImeKind.Google);
+        using var b = new TestReplica(root.CreateSubdirectory("b").FullName, ImeKind.Microsoft);
+        foreach (var pc in new[] { a, b })
+        {
+            await pc.Service.SaveCloudConnectionAsync(CloudBackend.OneDrive, shared, "", null);
+            await pc.Service.SetCloudBindingAsync(pc.Primary.Id, "停止試験", true);
+        }
+
+        var state = await a.Service.PauseCloudAsync();
+        Require(state.Active is null && state.Paused is not null, "一時停止を未接続と区別");
+        await a.Add(a.Primary, FromA);
+        await a.Sync();
+        await b.Sync();
+        Require(!await b.Contains(b.Primary, FromA), "停止中に送信しない");
+        var preview = await a.Service.PreviewResumeCloudAsync();
+        Require(preview.CanInclude && preview.Dictionaries.Single().Added == 1, "停止中の追加をプレビュー");
+        await a.Service.ResumeCloudAsync(false);
+        await a.Sync();
+        await b.Sync();
+        Require(!await b.Contains(b.Primary, FromA), "既定の再開では停止中の語を送らない");
+
+        await a.Service.PauseCloudAsync();
+        await a.Add(a.Primary, FromB);
+        preview = await a.Service.PreviewResumeCloudAsync();
+        await a.Service.ResumeCloudAsync(true, preview.Fingerprint);
+        await a.Sync();
+        await b.Sync();
+        Require(await b.Contains(b.Primary, FromB) && !await b.Contains(b.Primary, FromA), "明示した再開の変更だけを送る");
+
+        var pcId = await b.Service.GetCurrentDeviceIdAsync();
+        await a.Service.SetDeviceAliasAsync(pcId, "合成試験PC");
+        var word = await a.Service.GetWordSyncStatusAsync(a.Primary.Id, FromB);
+        Require(word.Stages.Any(stage => stage.DeviceId == pcId && stage.DeviceAlias == "合成試験PC"), "確認済み端末にローカル表示名を付ける");
+        Console.WriteLine("成功　一時停止、送信しない再開、明示的な送信、端末の表示名");
     }
 
     private static void TestGitHubAppConnection(DirectoryInfo directory)

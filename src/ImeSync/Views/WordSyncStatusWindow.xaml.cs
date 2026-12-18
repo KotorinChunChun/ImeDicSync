@@ -88,7 +88,7 @@ internal partial class WordSyncStatusWindow : Window
         "local" => "このPC",
         "candidate" => "このPCの変換候補",
         "cloud" => "同期先",
-        _ => stage.Device ?? "相手PC"
+        _ => stage.DeviceAlias ?? stage.Device ?? "相手PC"
     }, stage.Ime switch
     {
         ImeKind.Microsoft => "Microsoft IME",
@@ -109,7 +109,20 @@ internal partial class WordSyncStatusWindow : Window
         "candidate-native" => "既定の辞書に登録済み",
         "candidate-absent" => "変換候補用には未登録",
         _ => "未確認"
-    }, stage.ConfirmedAt?.ToLocalTime().ToString("g") ?? "");
+    }, stage.ConfirmedAt?.ToLocalTime().ToString("g") ?? "", stage.DeviceId, stage.DeviceAlias);
 
-    private sealed record StageRow(string Channel, string Location, string Ime, string Status, string Time);
+    private void Stages_SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) =>
+        AliasButton.IsEnabled = Stages.SelectedItem is StageRow { DeviceId: not null };
+
+    private async void Alias_Click(object sender, RoutedEventArgs e)
+    {
+        if (Stages.SelectedItem is not StageRow { DeviceId: { } id } row) return;
+        var dialog = new LocalTextWindow(this, "PC表示名", $"PC-{id[..8]} のこのPCでの表示名", row.Alias ?? "");
+        if (dialog.ShowDialog() != true) return;
+        try { await service.SetDeviceAliasAsync(id, dialog.Value); await RefreshAsync(); }
+        catch (Exception error) { Messages.Text = error.Message; }
+    }
+
+    private sealed record StageRow(string Channel, string Location, string Ime, string Status, string Time,
+        string? DeviceId, string? Alias);
 }

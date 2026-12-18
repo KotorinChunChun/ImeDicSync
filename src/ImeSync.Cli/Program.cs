@@ -159,6 +159,10 @@ internal static class Program
         cloud connect onedrive|google-drive <同期フォルダー>
         cloud activate <接続ID>
         cloud encryption [enable|unlock]
+        cloud pause
+        cloud resume [--include-changes [--confirm <確認値>]]
+        cloud device-id
+        cloud device-name <PC識別子> [--name <表示名>]
         cloud stop
         cloud link <辞書ID> <同期名> [--include-existing]
         cloud unlink <辞書ID>

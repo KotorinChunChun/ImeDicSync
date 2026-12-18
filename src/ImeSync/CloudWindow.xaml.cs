@@ -100,6 +100,24 @@ internal partial class CloudWindow : Window
 
         await RunAsync("接続先を切り替えています…", async () =>
         {
+            if (connection.Id == state.Paused?.Id)
+            {
+                var preview = await service.PreviewResumeCloudAsync();
+                var lines = preview.Dictionaries.Select(item => item.CanInclude
+                    ? $"「{item.Name}」　追加 {item.Added:N0}、編集 {item.Changed:N0}、削除 {item.Removed:N0}"
+                    : $"「{item.Name}」　辞書の状態を確認できません");
+                var summary = $"{ConnectionLabel(connection)}で再開します。{Environment.NewLine}" +
+                    string.Join(Environment.NewLine, lines) + Environment.NewLine + "停止中の変更の扱いを選んでください。";
+                var choice = preview.CanInclude
+                    ? ChoiceWindow.Select(this, "PC間同期を再開", summary, "変更を送らず再開", "変更も同期して再開")
+                    : ChoiceWindow.Select(this, "PC間同期を再開", summary, "変更を送らず再開");
+                if (choice is null) return null;
+                RenderState(await service.ResumeCloudAsync(choice == 1, preview.Fingerprint), useActiveConnection: true);
+                return "PC間同期を再開しました";
+            }
+            if (state.Active is { } current && !await ConfirmAsync("接続先を切り替える",
+                $"{ConnectionLabel(current)} から {ConnectionLabel(connection)} に切り替えます。辞書と登録語は保持されます。", "切り替える"))
+                return null;
             RenderState(await service.ActivateCloudConnectionAsync(connection.Id), useActiveConnection: true);
             return "接続先を切り替えました";
         });
@@ -108,8 +126,74 @@ internal partial class CloudWindow : Window
     private async void Stop_Click(object sender, RoutedEventArgs e) =>
         await RunAsync("PC間同期を停止しています…", async () =>
         {
+            RenderState(await service.PauseCloudAsync(), useActiveConnection: true);
+            return "PC間同期を一時停止しました";
+        });
+
+    private async void SetUpLocalDictionaries_Click(object sender, RoutedEventArgs e)
+    {
+        if (state.Active is not { } connection || state.Bindings.Count > 0) return;
+        var choices = state.Dictionaries.Where(dictionary => dictionary.ExcludedEntryCount == 0).ToArray();
+        if (choices.Length == 0) { StatusText.Text = "同期対象にできる辞書がありません。"; return; }
+        var body = new StackPanel { Margin = new Thickness(14) };
+        var rows = new StackPanel();
+        var include = new CheckBox { Content = "選択した辞書の登録済みの単語も送信", IsChecked = true, Margin = new Thickness(0, 8, 0, 8) };
+        var apply = new Button { Content = "選択した辞書を同期", IsEnabled = false, HorizontalAlignment = HorizontalAlignment.Right };
+        var dialog = new Window { Title = AppInfo.WindowTitle("このPCから同期を始める"), Owner = this,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false, Width = 550,
+            SizeToContent = SizeToContent.Height, Content = body };
+        body.Children.Add(new TextBlock { Text = ConnectionLabel(connection), TextWrapping = TextWrapping.Wrap });
+        var used = new HashSet<string>(StringComparer.Ordinal);
+        var entries = choices.Select(dictionary =>
+        {
+            string name = dictionary.Name.Normalize();
+            string prefix = string.Concat(name.EnumerateRunes().Take(32).Select(rune => rune.ToString()));
+            if (name.Length > 80) name = prefix;
+            if (!used.Add(name))
+            {
+                int counter = 1;
+                do { name = $"{prefix} ({ImeName(dictionary.Id.Ime)} {counter++})"; } while (!used.Add(name));
+            }
+            var check = new CheckBox { Content = $"{ImeName(dictionary.Id.Ime)}「{dictionary.Name}」 → {name}　{dictionary.Words.Count:N0}語",
+                Margin = new Thickness(0, 3, 0, 3) };
+            rows.Children.Add(check);
+            return (dictionary, name, check);
+        }).ToArray();
+        foreach (var entry in entries)
+        {
+            entry.check.Checked += (_, _) => apply.IsEnabled = true;
+            entry.check.Unchecked += (_, _) => apply.IsEnabled = entries.Any(item => item.check.IsChecked == true);
+        }
+        body.Children.Add(new ScrollViewer { MaxHeight = 290, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = rows });
+        body.Children.Add(include);
+        var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+        actions.Children.Add(new Button { Content = "キャンセル", IsCancel = true, Margin = new Thickness(0, 0, 8, 0) });
+        actions.Children.Add(apply); body.Children.Add(actions);
+        apply.Click += (_, _) => dialog.DialogResult = true;
+        if (dialog.ShowDialog() != true) return;
+        var selected = entries.Where(item => item.check.IsChecked == true).ToArray();
+        await RunAsync("同期対象を設定しています…", async () =>
+        {
+            foreach (var item in selected)
+            {
+                var latest = await service.GetCloudStateAsync();
+                if (latest.Active?.Id != connection.Id || latest.Dictionaries.All(dictionary =>
+                    dictionary.Id != item.dictionary.Id || dictionary.Identity != item.dictionary.Identity))
+                    throw new InvalidOperationException("接続先または辞書が変わりました。設定済みの辞書を確認してください。");
+                RenderState(await service.SetCloudBindingAsync(item.dictionary.Id, item.name, include.IsChecked == true));
+            }
+            SettingsTabs.SelectedIndex = 1;
+            return $"{selected.Length:N0}辞書を同期対象に設定しました";
+        });
+    }
+
+    private async void Disconnect_Click(object sender, RoutedEventArgs e) =>
+        await RunAsync("接続を確認しています…", async () =>
+        {
+            if (!await ConfirmAsync("PC間同期の接続を解除", "同期を止めます。保存済みの接続先と両PCの辞書は保持されます。", "接続解除"))
+                return null;
             RenderState(await service.ActivateCloudConnectionAsync(null), useActiveConnection: true);
-            return "PC間同期を停止しました";
+            return "PC間同期の接続を解除しました";
         });
 
     private async void Sync_Click(object sender, RoutedEventArgs e) =>
@@ -132,7 +216,9 @@ internal partial class CloudWindow : Window
         bool includeExisting = IncludeExisting.IsChecked == true;
         await RunAsync("同期する辞書を確認しています…", async () =>
         {
-            string summary = $"「{row.Name}」を、{BackendName(connection.Backend)}の同期名「{name}」に接続します。";
+            string summary = row.Binding is { } previous
+                ? $"「{row.Name}」の同期先を「{previous.Name}」から「{name}」に変更します。相手PCの旧設定と辞書は保持されます。"
+                : $"「{row.Name}」を、{BackendName(connection.Backend)}の同期名「{name}」に接続します。";
             summary += includeExisting
                 ? $"\nこのPCの既存の単語 {dictionary.Words.Count:N0} 件を同期対象に含めます。"
                 : "\nこのPCからは同期開始後に変更した単語を送信します。";
@@ -248,12 +334,14 @@ internal partial class CloudWindow : Window
         rendering = true;
         try
         {
-            ActiveConnectionText.Text = next.Active is { } active ? ConnectionLabel(active) : "未接続";
+            ActiveConnectionText.Text = next.Active is { } active
+                ? $"{ConnectionLabel(active)}　{(next.Bindings.Count == 0 ? "接続済み・辞書未設定" : $"同期対象 {next.Bindings.Count:N0}辞書")}"
+                : next.Paused is { } paused ? $"{ConnectionLabel(paused)}　一時停止中" : "未接続";
             var connections = new[] { new ConnectionRow(null, "新しい接続先") }
                 .Concat(next.Connections.Select(item => new ConnectionRow(item, ConnectionLabel(item)))).ToArray();
             ConnectionPicker.ItemsSource = connections;
             ConnectionPicker.SelectedItem = connections.FirstOrDefault(item =>
-                item.Connection?.Id == (useActiveConnection ? next.Active?.Id : priorConnection)) ?? connections[0];
+                item.Connection?.Id == (useActiveConnection ? next.Active?.Id ?? next.Paused?.Id : priorConnection)) ?? connections[0];
             if (useActiveConnection || changedConnection)
             {
                 ReadConnectionFields();
@@ -362,8 +450,17 @@ internal partial class CloudWindow : Window
 
     private void ReadBindingFields()
     {
-        BindingName.Text = (DictionaryList.SelectedItem as DictionaryRow)?.Binding?.Name ?? "";
-        IncludeExisting.IsChecked = true;
+        var row = DictionaryList.SelectedItem as DictionaryRow;
+        var name = row?.Dictionary?.Name ?? "";
+        if (name.Length > 80) name = string.Concat(name.EnumerateRunes().Take(40).Select(rune => rune.ToString()));
+        if (row?.Binding is null && state.Bindings.Any(binding => string.Equals(binding.Name, name, StringComparison.Ordinal)))
+        {
+            string candidate = $"{string.Concat(name.EnumerateRunes().Take(32).Select(rune => rune.ToString()))} ({(row?.Id.Ime == ImeKind.Google ? "Google" : "MS IME")})";
+            name = candidate;
+            for (int number = 2; state.Bindings.Any(binding => binding.Name == name); number++) name = $"{candidate} {number}";
+        }
+        BindingName.Text = row?.Binding?.Name ?? name;
+        IncludeExisting.IsChecked = row?.Binding is null;
     }
 
     private void Conflict_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -399,8 +496,12 @@ internal partial class CloudWindow : Window
         var provider = ProviderPicker.SelectedItem as ProviderRow;
         var choice = ConnectionPicker.SelectedItem as ConnectionRow;
         SettingsTabs.IsEnabled = !busy;
-        SyncButton.IsEnabled = !busy && active;
+        SyncButton.IsEnabled = !busy && active && state.Bindings.Count > 0;
         StopButton.IsEnabled = active;
+        DisconnectButton.IsEnabled = active || state.Paused is not null;
+        ActivateButton.Content = choice?.Connection is { } selected && selected.Id == state.Paused?.Id
+            ? "再開" : "この接続先に切り替える";
+        CloudFirstSteps.Visibility = !busy && active && state.Bindings.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ActivateButton.IsEnabled = choice?.Connection is { } connection && connection.Id != state.Active?.Id;
         SaveConnectionButton.IsEnabled = provider is not null && !string.IsNullOrWhiteSpace(LocationInput.Text) &&
             (provider.Backend != CloudBackend.GitHub || !string.IsNullOrWhiteSpace(BranchInput.Text));
@@ -409,7 +510,7 @@ internal partial class CloudWindow : Window
         IncludeExisting.IsEnabled = BindingName.IsEnabled;
         SaveBindingButton.IsEnabled = BindingName.IsEnabled && !string.IsNullOrWhiteSpace(BindingName.Text) &&
             row?.Binding?.Name != BindingName.Text.Trim();
-        SaveBindingButton.Content = row?.Binding is null ? "同期対象にする" : "同期名を変更";
+        SaveBindingButton.Content = row?.Binding is null ? "同期対象にする" : "同期先を変更";
         ResolveButton.IsEnabled = active && ChoiceList.SelectedItem is ChoiceRow;
         JoinCloudDictionaryButton.IsEnabled = active && state.Active is not null;
         UpdateGitHubActions();

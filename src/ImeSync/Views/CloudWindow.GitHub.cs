@@ -53,7 +53,7 @@ internal partial class CloudWindow
 
             StatusText.Text = "非公開リポジトリを読み込んでいます…";
             await ReloadGitHubRepositoriesAsync(account, githubLifetime.Token);
-            return "GitHubに接続しました";
+            return "GitHubにサインインしました。非公開リポジトリを選んでください。";
         });
 
     private void OpenGitHubDevicePage_Click(object sender, RoutedEventArgs e)

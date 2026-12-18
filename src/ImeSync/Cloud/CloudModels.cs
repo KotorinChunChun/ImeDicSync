@@ -16,7 +16,10 @@ internal sealed record CloudChoice(Guid Operation, CloudWord? Word);
 internal sealed record CloudConflict(string Channel, Guid WordId, IReadOnlyList<CloudChoice> Choices);
 internal sealed record CloudSettingsView(CloudConnection? Active, IReadOnlyList<CloudConnection> Connections,
     IReadOnlyList<CloudBinding> Bindings, IReadOnlyList<ImeDictionary> Dictionaries,
-    IReadOnlyList<CloudConflict> Conflicts, IReadOnlyList<string> Messages);
+    IReadOnlyList<CloudConflict> Conflicts, IReadOnlyList<string> Messages)
+{
+    public CloudConnection? Paused { get; init; }
+}
 
 internal interface ICloudStore
 {
@@ -34,11 +37,13 @@ internal sealed record CloudLane(CloudBinding Binding, string Identity, IReadOnl
 {
     public DateTimeOffset? LastCheckedAtUtc { get; init; }
     public DateTimeOffset? LastSuccessfulSyncUtc { get; init; }
+    public IReadOnlyList<DictionaryWord>? PausedWords { get; init; }
     public IReadOnlyList<Guid> RecoveryWordIds { get; init; } = [];
 }
 internal sealed record CloudEndpoint(CloudConnection Connection, IReadOnlyList<CloudLane> Lanes);
 internal sealed record CloudProfile(string? ActiveId, IReadOnlyList<CloudEndpoint> Endpoints)
 {
+    public string? PausedId { get; init; }
     public static CloudProfile Empty { get; } = new(null, []);
     public CloudEndpoint? Active => Endpoints.SingleOrDefault(endpoint => endpoint.Connection.Id == ActiveId);
 }

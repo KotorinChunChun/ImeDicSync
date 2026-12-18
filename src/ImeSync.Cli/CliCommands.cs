@@ -460,6 +460,8 @@ internal sealed partial class CliCommands(LocalDictionaryService service, TextRe
             "link" => new CliArguments(remaining, flags: [IncludeExisting]),
             "conflicts" => new CliArguments(remaining, flags: ["show-words"]),
             "word-status" => new CliArguments(remaining, [MatchVariant]),
+            "resume" => new CliArguments(remaining, ["confirm"], ["include-changes"]),
+            "device-name" => new CliArguments(remaining, ["name"]),
             _ => new CliArguments(remaining)
         };
         switch (command)
@@ -473,9 +475,24 @@ internal sealed partial class CliCommands(LocalDictionaryService service, TextRe
             case "activate":
                 options.RequireCount(1);
                 return CloudSummary(await service.ActivateCloudConnectionAsync(options[0]));
+            case "pause":
+                options.RequireCount(0);
+                return CloudSummary(await service.PauseCloudAsync());
             case "stop":
                 options.RequireCount(0);
                 return CloudSummary(await service.ActivateCloudConnectionAsync(null));
+            case "resume":
+                options.RequireCount(0);
+                if (options.Has("include-changes") && options.Get("confirm") is null)
+                    return await service.PreviewResumeCloudAsync();
+                return CloudSummary(await service.ResumeCloudAsync(options.Has("include-changes"), options.Get("confirm")));
+            case "device-id":
+                options.RequireCount(0);
+                return new { deviceId = await service.GetCurrentDeviceIdAsync() };
+            case "device-name":
+                options.RequireCount(1);
+                var aliases = await service.SetDeviceAliasAsync(options[0], options.Get("name"));
+                return new { deviceId = options[0], name = aliases.DeviceAliases.GetValueOrDefault(options[0]) };
             case "link":
                 options.RequireCount(2);
                 return CloudSummary(await service.SetCloudBindingAsync(Dictionary(options[0]), options[1], options.Has(IncludeExisting)));
@@ -497,7 +514,7 @@ internal sealed partial class CliCommands(LocalDictionaryService service, TextRe
                 {
                     stages = status.Stages.Select(stage => new
                     {
-                        stage.SyncName, stage.Site, stage.Device, ime = stage.Ime is { } ime ? ImeName(ime) : null,
+                        stage.SyncName, stage.Site, stage.Device, stage.DeviceId, stage.DeviceAlias, ime = stage.Ime is { } ime ? ImeName(ime) : null,
                         stage.Status, stage.ConfirmedAt, stage.Deleted
                     }),
                     status.Messages
@@ -712,6 +729,7 @@ internal sealed partial class CliCommands(LocalDictionaryService service, TextRe
 
     private static object CloudSummary(CloudSettingsView state) => new
     {
+        state.Paused,
         active = Connection(state.Active),
         connections = state.Connections.Select(Connection).ToArray(),
         bindings = state.Bindings.Select(binding => new { dictionary = Key(binding.Dictionary), binding.Name }).ToArray(),

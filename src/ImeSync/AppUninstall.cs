@@ -22,7 +22,7 @@ internal sealed class AppUninstaller(string stateDirectory, IStartupRegistration
     // Files the app writes at the top of its state folder. A folder with none of these is not deleted.
     private static readonly string[] KnownEntries =
         ["local-sync.sqlite3", "cloud-sync.json", "microsoft-dictionaries", "microsoft-dictionaries.json", "Google",
-            "DictionaryBackups", "PendingEdits", GoogleWriteApproval.FileName];
+            "DictionaryBackups", "PendingEdits", GoogleWriteApproval.FileName, UserPreferencesStore.FileName];
 
     public static AppUninstaller ForCurrentUser(bool runningInApp) => new(AppInfo.DefaultStateDirectory(),
         new StartupRegistration(AppContext.BaseDirectory), CloudCredentialStore.ListAppTargets, CloudCredentialStore.DeleteTarget,
