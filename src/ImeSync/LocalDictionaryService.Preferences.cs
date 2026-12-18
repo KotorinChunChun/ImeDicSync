@@ -5,7 +5,30 @@ internal sealed partial class LocalDictionaryService
     private readonly UserPreferencesStore preferences;
 
     public Task<string> GetCurrentDeviceIdAsync() => Run(cloud.ReceiptDevice);
-    public Task<UserPreferences> GetUserPreferencesAsync() => Run(preferences.Read);
+    public Task<UserPreferences> GetUserPreferencesAsync() => Run(() =>
+    {
+        var current = preferences.Read();
+        cloud.SetPollInterval(current.CloudIntervalSeconds);
+        return current;
+    });
+
+    public Task<UserPreferences> UpdateUserPreferencesAsync(int localSeconds, int cloudSeconds, bool includeExisting,
+        bool notifyProblems, int backupGenerations, QuickRegistrationShortcut shortcut) => Run(() =>
+    {
+        var current = preferences.Read() with { LocalIntervalSeconds = localSeconds, CloudIntervalSeconds = cloudSeconds,
+            IncludeExistingWords = includeExisting, NotifyProblems = notifyProblems, BackupGenerations = backupGenerations, Shortcut = shortcut };
+        preferences.Save(current);
+        cloud.SetPollInterval(cloudSeconds);
+        return current;
+    });
+
+    public Task RememberRegistrationDictionaryAsync(DictionaryId dictionary) => Run(() =>
+    {
+        var current = preferences.Read();
+        if (current.LastRegistrationDictionary != dictionary)
+            preferences.Save(current with { LastRegistrationDictionary = dictionary });
+        return true;
+    });
 
     public Task<UserPreferences> SetDeviceAliasAsync(string id, string? name) => Run(() =>
     {

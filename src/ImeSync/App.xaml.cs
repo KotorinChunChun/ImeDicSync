@@ -41,6 +41,7 @@ public partial class App : Application
         service = ImeSyncHost.Create(ImeSyncHost.DefaultStateDirectory());
         var window = new MainWindow(service);
         MainWindow = window;
+        window.RequestUninstall = ShowUninstall;
         window.Closing += (_, args) =>
         {
             if (!exiting)

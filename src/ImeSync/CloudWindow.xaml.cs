@@ -13,10 +13,12 @@ internal partial class CloudWindow : Window
     private bool rendering = true;
     private bool busy;
     private bool closed;
+    private readonly bool includeExistingByDefault;
 
-    public CloudWindow(LocalDictionaryService service, int initialTab = 0)
+    public CloudWindow(LocalDictionaryService service, int initialTab = 0, bool includeExistingByDefault = true)
     {
         this.service = service;
+        this.includeExistingByDefault = includeExistingByDefault;
         InitializeComponent();
         Title = AppInfo.WindowTitle("PC間同期");
         SettingsTabs.SelectedIndex = initialTab;
@@ -137,7 +139,7 @@ internal partial class CloudWindow : Window
         if (choices.Length == 0) { StatusText.Text = "同期対象にできる辞書がありません。"; return; }
         var body = new StackPanel { Margin = new Thickness(14) };
         var rows = new StackPanel();
-        var include = new CheckBox { Content = "選択した辞書の登録済みの単語も送信", IsChecked = true, Margin = new Thickness(0, 8, 0, 8) };
+        var include = new CheckBox { Content = "選択した辞書の登録済みの単語も送信", IsChecked = includeExistingByDefault, Margin = new Thickness(0, 8, 0, 8) };
         var apply = new Button { Content = "選択した辞書を同期", IsEnabled = false, HorizontalAlignment = HorizontalAlignment.Right };
         var dialog = new Window { Title = AppInfo.WindowTitle("このPCから同期を始める"), Owner = this,
             WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false, Width = 550,
@@ -460,7 +462,7 @@ internal partial class CloudWindow : Window
             for (int number = 2; state.Bindings.Any(binding => binding.Name == name); number++) name = $"{candidate} {number}";
         }
         BindingName.Text = row?.Binding?.Name ?? name;
-        IncludeExisting.IsChecked = row?.Binding is null;
+        IncludeExisting.IsChecked = row?.Binding is null && includeExistingByDefault;
     }
 
     private void Conflict_SelectionChanged(object sender, SelectionChangedEventArgs e)

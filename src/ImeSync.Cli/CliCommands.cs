@@ -24,6 +24,7 @@ internal sealed partial class CliCommands(LocalDictionaryService service, TextRe
             "sync" => await SyncAsync(remaining),
             "cloud" => await CloudAsync(remaining),
             "startup" => Startup(remaining),
+            "preferences" => await PreferencesAsync(remaining),
             "tool" => await OpenToolAsync(remaining),
             "google" => await GoogleAsync(remaining),
             _ => throw new CliUsageException("コマンドを確認してください。help で一覧を表示できます。")
@@ -714,7 +715,9 @@ internal sealed partial class CliCommands(LocalDictionaryService service, TextRe
             wordCount = dictionary.Words.Count,
             dictionary.ExcludedEntryCount,
             localShared = state.LocalSharedDictionaries.Contains(dictionary.Id),
-            cloudShared = state.CloudSharedDictionaries.Contains(dictionary.Id)
+            cloudShared = state.CloudSharedDictionaries.Contains(dictionary.Id),
+            localSync = state.LocalProgress.GetValueOrDefault(dictionary.Id),
+            cloudSync = state.CloudProgress.GetValueOrDefault(dictionary.Id)
         }).ToArray(),
         links = Links(state),
         state.Messages
@@ -729,7 +732,7 @@ internal sealed partial class CliCommands(LocalDictionaryService service, TextRe
 
     private static object CloudSummary(CloudSettingsView state) => new
     {
-        state.Paused,
+        paused = Connection(state.Paused),
         active = Connection(state.Active),
         connections = state.Connections.Select(Connection).ToArray(),
         bindings = state.Bindings.Select(binding => new { dictionary = Key(binding.Dictionary), binding.Name }).ToArray(),

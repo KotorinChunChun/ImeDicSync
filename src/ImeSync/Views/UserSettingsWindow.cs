@@ -1,0 +1,116 @@
+using System.Windows;
+using System.Windows.Controls;
+
+namespace ImeSync;
+
+internal sealed class UserSettingsWindow : Window
+{
+    private readonly StartupRegistration startup = new(AppContext.BaseDirectory);
+    public UserPreferences? Saved { get; private set; }
+    public string? Page { get; private set; }
+
+    public UserSettingsWindow(LocalDictionaryService service, UserPreferences current)
+    {
+        Title = AppInfo.WindowTitle("設定"); Width = 640; Height = 480; MinHeight = 410; MinWidth = 480;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner; ShowInTaskbar = false;
+        var grid = new DockPanel { Margin = new Thickness(14) };
+        var footer = new DockPanel { LastChildFill = true, Margin = new Thickness(0, 8, 0, 0) };
+        var save = new Button { Content = "保存", Padding = new Thickness(10, 4, 10, 4) };
+        var cancel = new Button { Content = "閉じる", IsCancel = true, Padding = new Thickness(10, 4, 10, 4), Margin = new Thickness(6, 0, 0, 0) };
+        var status = new TextBlock { TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
+        DockPanel.SetDock(cancel, Dock.Right); footer.Children.Add(cancel);
+        DockPanel.SetDock(save, Dock.Right); footer.Children.Add(save);
+        footer.Children.Add(status); DockPanel.SetDock(footer, Dock.Bottom); grid.Children.Add(footer);
+        var tabs = new TabControl();
+        grid.Children.Add(tabs); Content = grid;
+
+        var general = Tab("一般");
+        var boot = Check(general, "Windowsサインイン時に起動", false);
+        bool startupAvailable = true;
+        bool wasEnabled = false;
+        try
+        {
+            var registered = startup.GetStatus();
+            wasEnabled = registered.Enabled && registered.MatchesCurrentInstallation;
+            boot.IsChecked = wasEnabled;
+        }
+        catch (Exception error) { boot.IsEnabled = startupAvailable = false; status.Text = error.Message; }
+        var notify = Check(general, "競合や継続する問題を通知する", current.NotifyProblems);
+        var shortcuts = new[] { "なし", "Ctrl + Alt + J", "Ctrl + Alt + K" };
+        var shortcut = new ComboBox { ItemsSource = shortcuts, SelectedIndex = (int)current.Shortcut, MinWidth = 165, HorizontalAlignment = HorizontalAlignment.Left };
+        Field(general, "単語登録のショートカット", shortcut);
+
+        var sync = Tab("同期");
+        var local = Number(sync, "PC内の確認間隔（秒）", current.LocalIntervalSeconds);
+        var cloud = Number(sync, "PC間の確認間隔（秒）", current.CloudIntervalSeconds);
+        var include = Check(sync, "同期を始めるときに登録済みの単語も含める", current.IncludeExistingWords);
+        Link(sync, "PC間同期の接続・認証・暗号化", "cloud");
+
+        var backup = Tab("バックアップと保守");
+        var retention = Number(backup, "単語操作時に残すバックアップ世代数（0は無制限）", current.BackupGenerations);
+        Link(backup, "辞書のバックアップと復元", "backup");
+        Link(backup, "同期設定の修復・初期化", "repair");
+        Link(backup, "辞書の診断", "diagnostics");
+
+        var about = Tab("アプリ情報");
+        about.Children.Add(new TextBlock { Text = $"{AppInfo.Name} v{AppInfo.Version}{Environment.NewLine}Microsoft IME・Google日本語入力", Margin = new Thickness(0, 0, 0, 10) });
+        var id = new TextBox { IsReadOnly = true, Margin = new Thickness(0, 0, 0, 6) };
+        Field(about, "このPCの同期用識別子", id);
+        about.Children.Add(new TextBlock { Text = "相手PCの表示名は［単語の同期状況］から変更できます。", TextWrapping = TextWrapping.Wrap });
+        Link(about, "アンインストールの準備", "uninstall");
+        Loaded += async (_, _) =>
+        {
+            try { id.Text = await service.GetCurrentDeviceIdAsync(); }
+            catch (Exception error) { status.Text = error.Message; }
+        };
+
+        save.Click += async (_, _) =>
+        {
+            if (!int.TryParse(local.Text, out var localSeconds) || !int.TryParse(cloud.Text, out var cloudSeconds) ||
+                !int.TryParse(retention.Text, out var count))
+            { status.Text = "秒数と世代数は整数を指定してください。"; return; }
+            save.IsEnabled = false;
+            try
+            {
+                Saved = await service.UpdateUserPreferencesAsync(localSeconds, cloudSeconds, include.IsChecked == true,
+                    notify.IsChecked == true, count, (QuickRegistrationShortcut)shortcut.SelectedIndex);
+                if (startupAvailable && wasEnabled != (boot.IsChecked == true)) startup.SetEnabled(boot.IsChecked == true);
+                DialogResult = true;
+            }
+            catch (Exception error) { status.Text = error.Message; }
+            finally { save.IsEnabled = true; }
+        };
+
+        StackPanel Tab(string header)
+        {
+            var content = new StackPanel { Margin = new Thickness(12) };
+            tabs.Items.Add(new TabItem { Header = header, Content = new ScrollViewer { Content = content, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
+            return content;
+        }
+        static CheckBox Check(Panel panel, string text, bool enabled)
+        {
+            var box = new CheckBox { Content = text, IsChecked = enabled, Margin = new Thickness(0, 0, 0, 10) };
+            panel.Children.Add(box);
+            return box;
+        }
+        static void Field(Panel panel, string text, Control control)
+        {
+            panel.Children.Add(new Label { Content = text, Target = control, Padding = new Thickness(0, 0, 0, 3) });
+            control.Margin = new Thickness(0, 0, 0, 10); control.Padding = new Thickness(5);
+            panel.Children.Add(control);
+        }
+        static TextBox Number(Panel panel, string text, int value)
+        {
+            var box = new TextBox { Text = value.ToString(), Width = 110, HorizontalAlignment = HorizontalAlignment.Left };
+            Field(panel, text, box);
+            return box;
+        }
+        void Link(Panel panel, string label, string target)
+        {
+            var button = new Button { Content = label, Padding = new Thickness(8, 4, 8, 4),
+                HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
+            button.Click += (_, _) => { Page = target; DialogResult = true; };
+            panel.Children.Add(button);
+        }
+    }
+}

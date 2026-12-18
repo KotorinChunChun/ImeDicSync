@@ -9,7 +9,15 @@ namespace ImeSync;
 
 internal sealed partial class CloudSyncService
 {
-    private const int PollIntervalMs = 60_000;
+    private int pollIntervalMs = 60_000;
+
+    internal void SetPollInterval(int seconds)
+    {
+        int value = checked(seconds * 1000);
+        if (pollIntervalMs == value) return;
+        pollIntervalMs = value;
+        nextPoll = 0;
+    }
     private static readonly JsonSerializerOptions StateOptions = new() { RespectRequiredConstructorParameters = true };
     private readonly string path;
     private readonly Func<CloudConnection, string?, ICloudStore> openStore;
@@ -298,7 +306,7 @@ internal sealed partial class CloudSyncService
         {
             return lastMessages;
         }
-        nextPoll = Environment.TickCount64 + PollIntervalMs;
+        nextPoll = Environment.TickCount64 + pollIntervalMs;
         var profile = Read();
         var endpoint = profile.Active;
         if (endpoint is null || !endpoint.Lanes.Any(lane => lane.Enabled))

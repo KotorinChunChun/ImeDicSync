@@ -1,5 +1,15 @@
 # ImeDicSyncのCLI
 
+## UX改善で追加したコマンド
+
+- `words search <文字列>` は両IMEの辞書を検索し、辞書IDと単語IDを表示します。
+- `words batch <辞書ID> <単語ID,...> --delete` または `--pos <品詞>` で一括変更を確認し、表示された確認値を `--confirm` で指定します。
+- `dictionaries move <元辞書ID> <先辞書ID>` はコピー先での保存を読み戻してから元の語を削除します。
+- `sync include-held <辞書ID> <相手辞書ID>` は開始時に除外した既存語の同期を確認します。確定時は `--confirm` を指定します。
+- `cloud pause` でPC間同期を一時停止します。`cloud resume` は停止中の変更を送らずに再開します。`--include-changes` で差分を確認し、表示された値を `--confirm` で指定すると停止中の変更も同期します。
+- `cloud device-id` でこのPCの同期用識別子を確認します。`cloud device-name <PC識別子> --name <表示名>` はローカル表示名を設定します。`--name` を省くと表示名を解除します。
+- `preferences show` と `preferences set` で一般設定を操作できます。指定できる設定は `help` を参照してください。起動中のGUIには次回起動時に反映されます。
+
 ZIPを展開したフォルダーでPowerShell 7（`pwsh`）を開き、`ImeDicSync.Cli.exe` を実行します。ヘルプ以外の応答はJSONです。終了コードは成功が `0`、処理エラーが `1`、引数の書式エラーが `2` です。
 
 旧版をスクリプトから呼び出していた場合は、呼び出し先を `ImeDicSync.Cli.exe` に更新します。設定や接続に使う環境変数名は `IMESYNC_` で始まります。

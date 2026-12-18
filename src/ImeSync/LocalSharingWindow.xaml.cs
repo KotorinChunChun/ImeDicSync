@@ -20,7 +20,7 @@ internal partial class LocalSharingWindow : Window
 
     private enum LinkMode { Add, Replace, Remove, CreatePeer, CreateReplacementPeer, SameName, ReplaceSameName, IncludeHeld }
 
-    public LocalSharingWindow(LocalDictionaryService service, LocalDictionaryState state, DictionaryId selected, int initialTab = 0)
+    public LocalSharingWindow(LocalDictionaryService service, LocalDictionaryState state, DictionaryId selected, int initialTab = 0, bool includeExisting = true)
     {
         this.service = service;
         this.state = state;
@@ -29,6 +29,7 @@ internal partial class LocalSharingWindow : Window
         Title = AppInfo.WindowTitle("PC内同期の設定");
         Render();
         SettingsTabs.SelectedIndex = initialTab;
+        IncludeExisting.IsChecked = includeExisting;
     }
 
     public bool Changed { get; private set; }

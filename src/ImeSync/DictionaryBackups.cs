@@ -37,6 +37,12 @@ internal sealed class DictionaryBackupStore(string stateDirectory)
         AtomicFile.Write(path, stream => JsonSerializer.Serialize(stream, generation), overwrite: false);
     }
 
+    public void RetainNewest(DictionaryId dictionary, int count)
+    {
+        if (count == 0) return;
+        foreach (var item in List(dictionary).Skip(count)) File.Delete(FilePath(item.Id));
+    }
+
     public void SavePendingDeletion(Guid operationId, IReadOnlyList<DictionaryUpdate> updates)
     {
         var folder = Path.Combine(directory, "PendingEdits");
@@ -225,6 +231,15 @@ internal sealed partial class LocalDictionaryService
         foreach (var model in models)
         {
             backups.Save(reason, model, operationId);
+            // Keep lifecycle snapshots during recovery of an interrupted dictionary operation.
+            if (reason == DictionaryBackupReason.WordEdit)
+            {
+                try { backups.RetainNewest(model.Id, preferences.Read().BackupGenerations); }
+                catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
+                {
+                    // Keep extra generations when retention cannot be verified.
+                }
+            }
         }
     }
 }

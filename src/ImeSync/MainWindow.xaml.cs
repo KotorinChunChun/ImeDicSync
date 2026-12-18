@@ -56,6 +56,7 @@ internal partial class MainWindow : Window
 
     private async Task InitializeCoreAsync()
     {
+        await LoadPreferencesAsync();
         await RunStateActionAsync("辞書を読み込んでいます…", "辞書を読み込みました", service.SyncLocalAsync);
         if (!closed)
         {
@@ -89,6 +90,7 @@ internal partial class MainWindow : Window
         }
 
         dialogSyncInProgress = true;
+        PublishTrayStatus();
         try
         {
             var next = await service.AutoSyncAsync();
@@ -108,6 +110,7 @@ internal partial class MainWindow : Window
         finally
         {
             dialogSyncInProgress = false;
+            PublishTrayStatus();
         }
     }
 
@@ -165,7 +168,7 @@ internal partial class MainWindow : Window
 
         await RunActionAsync("同期設定を開いています…", async () =>
         {
-            var window = new LocalSharingWindow(service, await service.RefreshAsync(), dictionary.Id, tab) { Owner = this };
+            var window = new LocalSharingWindow(service, await service.RefreshAsync(), dictionary.Id, tab, userPreferences.IncludeExistingWords) { Owner = this };
             ShowDictionaryDialog(window);
             await RenderStateAsync(await service.RefreshAsync());
             return window.Changed ? "辞書の設定を保存しました" : null;
@@ -237,7 +240,7 @@ internal partial class MainWindow : Window
             }
             details.Add("以下をオフにすると、開始後の変更だけを同期します（初回追加 0語）。");
             if (!await ShowDictionaryConfirmationAsync($"{peerName}と同期", string.Join(Environment.NewLine, details),
-                    "同期する", "登録済みの単語も同期する", companionChecked: true))
+                    "同期する", "登録済みの単語も同期する", companionChecked: userPreferences.IncludeExistingWords))
             {
                 return null;
             }
@@ -337,7 +340,7 @@ internal partial class MainWindow : Window
     private Task OpenCloudAsync(int tab) =>
         RunActionAsync("PC間同期の設定を開いています…", async () =>
         {
-            openCloudWindow = new CloudWindow(service, tab) { Owner = this };
+            openCloudWindow = new CloudWindow(service, tab, userPreferences.IncludeExistingWords) { Owner = this };
             try { ShowDictionaryDialog(openCloudWindow); }
             finally { openCloudWindow = null; }
             await RenderStateAsync(await service.RefreshAsync());
@@ -491,6 +494,7 @@ internal partial class MainWindow : Window
             RememberWordEdit(dictionary, [new(before, word)]);
             OfferReveal(dictionary.Id, word);
             registered = true;
+            await RememberRegistrationAsync(dictionary.Id);
             return before is null ? "単語を登録しました" : "単語を更新しました";
         });
         if (registered && !closed)
@@ -957,6 +961,7 @@ internal partial class MainWindow : Window
         StatusText.Text = hasIssues ? $"{actionStatus}  ｜  要確認 {statusIssues.Length:N0}件" : actionStatus;
         StatusDetailsButton.Content = hasIssues ? $"要確認 ({statusIssues.Length:N0})" : "詳細";
         StatusText.SetResourceReference(ForegroundProperty, hasIssues ? "Issue" : "Muted");
+        PublishTrayStatus();
     }
 
     private void StatusDetails_Click(object sender, RoutedEventArgs e)

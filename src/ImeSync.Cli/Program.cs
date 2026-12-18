@@ -115,6 +115,9 @@ internal static class Program
 
         words list <辞書ID> [--search <文字列>]
         words search <文字列>
+        preferences show
+        preferences set [--local-seconds <秒>] [--cloud-seconds <秒>] [--include-existing <true|false>]
+                        [--notify <true|false>] [--backup-generations <世代数>] [--shortcut <off|ctrl-alt-j|ctrl-alt-k>]
         words batch <辞書ID> <単語ID,...> [--delete | --pos <品詞>] [--confirm <確認値>]
         sync include-held <辞書ID> <相手辞書ID> [--confirm <確認値>]
         words add <辞書ID> <よみ> <単語> <品詞コード> [--comment <文字列>] [--variant <属性>]
