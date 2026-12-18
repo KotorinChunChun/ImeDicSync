@@ -8,6 +8,8 @@ namespace ImeSync;
 internal sealed record SameNameSharePreview(string Name, DictionaryId? Google, bool CreatesGoogle,
     bool AlreadyShared, LinkPreview Preview);
 
+internal sealed record HeldWordsPreview(LinkPreview Preview, string Fingerprint);
+
 internal sealed record SameNamePeerPreview(string Name, DictionaryId? Peer, bool CreatesPeer,
     bool AlreadyShared, LinkPreview Preview);
 
@@ -84,6 +86,48 @@ internal sealed partial class LocalDictionaryService
         var view = ReadDictionaries();
         return SaveSelection(SelectSameNamePeer(view, source, previous, includeExisting), profile, view);
     });
+
+    private (DictionaryLink Link, string Fingerprint)? heldConfirmation;
+
+    public Task<HeldWordsPreview> PreviewHeldWordsAsync(DictionaryId source, DictionaryId peer) => Run(() =>
+    {
+        var (link, plan, _, fingerprint) = PlanHeldWords(source, peer);
+        heldConfirmation = (link.Link, fingerprint);
+        return new HeldWordsPreview(plan.Preview, fingerprint);
+    });
+
+    public Task<LocalDictionaryState> IncludeHeldWordsAsync(DictionaryId source, DictionaryId peer) => Run(() =>
+    {
+        var (link, plan, profile, fingerprint) = PlanHeldWords(source, peer);
+        if (heldConfirmation != (link.Link, fingerprint))
+            throw new InvalidOperationException("辞書が変わりました。反映件数を確認し直してください。");
+        heldConfirmation = null;
+        var view = ReadDictionaries();
+        SaveChangedPeerBackups(profile, view, PeerSelection(source, peer, null, true));
+        var updated = profile with { Pending = plan.Batch };
+        store.Write(updated);
+        return Synchronize(updated);
+    });
+
+    private (LinkState Link, LocalSyncPlan Plan, SyncProfile Profile, string Fingerprint) PlanHeldWords(DictionaryId source, DictionaryId peer)
+    {
+        var selection = PeerSelection(source, peer, null, true);
+        var profile = ReadSettledProfile();
+        var view = ReadDictionaries();
+        var link = profile.Links.SingleOrDefault(item => item.Link == new DictionaryLink(selection.Google, selection.Microsoft))
+            ?? throw new InvalidOperationException("同期先を確認できません。");
+        var google = RequireModel(view, link.Link.Google);
+        var microsoft = RequireModel(view, link.Link.Microsoft);
+        RequireCompleteDictionary(google);
+        RequireCompleteDictionary(microsoft);
+        if (google.Identity != link.GoogleIdentity || microsoft.Identity != link.MicrosoftIdentity ||
+            link.HeldGoogle.Count + link.HeldMicrosoft.Count == 0)
+            throw new InvalidOperationException("この同期先に後から同期する既存語はありません。");
+        var links = profile.Links.Select(item => item.Link == link.Link ? item with { HeldGoogle = [], HeldMicrosoft = [] } : item).ToArray();
+        var plan = new LocalSyncPlan(profile with { Links = links }, view.Dictionaries);
+        var fingerprint = Hash(JsonSerializer.SerializeToUtf8Bytes(new { link, google, microsoft, plan.Batch }));
+        return (link, plan, profile, fingerprint);
+    }
 
     private static ShareSelection SelectSameNamePeer(DictionaryView view, DictionaryId source, DictionaryId? previous,
         bool includeExisting)

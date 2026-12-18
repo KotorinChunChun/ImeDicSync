@@ -18,7 +18,7 @@ internal partial class MainWindow
                 throw new InvalidOperationException("コピー元の辞書が変わりました。再読込してください。");
 
             var window = new DictionaryCopyWindow(service, source, selection, snapshot.Dictionaries, parts) { Owner = this };
-            window.ShowDialog();
+            ShowDictionaryDialog(window);
             if (window.Result is null) return null;
             await RenderStateAsync(window.Result);
             return "コピーが完了しました";

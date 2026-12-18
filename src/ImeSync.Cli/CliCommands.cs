@@ -261,7 +261,7 @@ internal sealed partial class CliCommands(LocalDictionaryService service, TextRe
         var flags = sameName || selectPeer || newPeer || command is "set" or "preview" or "replace" or "replace-preview"
             ? new[] { IncludeExisting } : [];
         bool canReplace = sameName || selectPeer || command is "new-peer-preview" or "new-peer";
-        var options = new CliArguments(remaining, valueOptions: canReplace ? ["replace"] : [], flags: flags);
+        var options = new CliArguments(remaining, valueOptions: canReplace ? ["replace"] : command == "include-held" ? ["confirm"] : [], flags: flags);
         bool includeExisting = options.Has(IncludeExisting);
         switch (command)
         {
@@ -276,6 +276,16 @@ internal sealed partial class CliCommands(LocalDictionaryService service, TextRe
                 var otherIme = source.Id.Ime == ImeKind.Microsoft ? ImeKind.Google : ImeKind.Microsoft;
                 return new { source = Key(source.Id), candidates = state.AvailableLocalPeers(otherIme)
                     .Select(item => new { id = Key(item.Id), item.Name }), state.Messages };
+            case "include-held":
+                options.RequireCount(2);
+                var heldSource = Dictionary(options[0]);
+                var heldPeer = Dictionary(options[1]);
+                var held = await service.PreviewHeldWordsAsync(heldSource, heldPeer);
+                if (options.Get("confirm") is not { } heldExpected)
+                    return new { applied = false, held.Preview, confirmation = held.Fingerprint };
+                if (heldExpected != held.Fingerprint)
+                    throw new InvalidOperationException("辞書が変わりました。同期内容を確認し直してください。");
+                return DictionarySummary(await service.IncludeHeldWordsAsync(heldSource, heldPeer), null);
             case "select-preview":
             case "select":
                 options.RequireCount(2);

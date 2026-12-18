@@ -26,6 +26,7 @@ internal partial class MainWindow : Window
     private bool pendingPartAdvance;
     private bool dictionaryDialogOpen;
     private bool dialogSyncInProgress;
+    private CloudWindow? openCloudWindow;
     private bool busy;
     private bool rendering = true;
     private bool closed;
@@ -82,12 +83,7 @@ internal partial class MainWindow : Window
 
     private async void AutoSync_Tick(object? sender, EventArgs e)
     {
-        if (!dictionaryDialogOpen)
-        {
-            await RunStateActionAsync("同期を確認しています…", "同期を確認しました", service.AutoSyncAsync, background: true);
-            return;
-        }
-        if (dialogSyncInProgress || closed)
+        if (dialogSyncInProgress || closed || busy && !dictionaryDialogOpen)
         {
             return;
         }
@@ -95,7 +91,12 @@ internal partial class MainWindow : Window
         dialogSyncInProgress = true;
         try
         {
-            await service.AutoSyncAsync();
+            var next = await service.AutoSyncAsync();
+            if (openCloudWindow is { } cloudWindow) await cloudWindow.RefreshAfterAutomaticSyncAsync();
+            if (!closed && !busy && composingField is null)
+                await RenderStateAsync(next);
+            else if (!closed && dictionaryDialogOpen)
+                ShowStatusDetails(next.Messages);
         }
         catch (Exception error) when (error is not OutOfMemoryException)
         {
@@ -153,7 +154,9 @@ internal partial class MainWindow : Window
             return window.ResultMessage;
         });
 
-    private async void ToggleSharingSettings_Click(object sender, RoutedEventArgs e)
+    private async void ToggleSharingSettings_Click(object sender, RoutedEventArgs e) => await OpenLocalSettingsAsync(0);
+
+    private async Task OpenLocalSettingsAsync(int tab)
     {
         if (selected is not { } dictionary)
         {
@@ -162,7 +165,7 @@ internal partial class MainWindow : Window
 
         await RunActionAsync("同期設定を開いています…", async () =>
         {
-            var window = new LocalSharingWindow(service, await service.RefreshAsync(), dictionary.Id) { Owner = this };
+            var window = new LocalSharingWindow(service, await service.RefreshAsync(), dictionary.Id, tab) { Owner = this };
             ShowDictionaryDialog(window);
             await RenderStateAsync(await service.RefreshAsync());
             return window.Changed ? "辞書の設定を保存しました" : null;
@@ -232,12 +235,21 @@ internal partial class MainWindow : Window
             {
                 details.Add($"旧同期先「{formerDictionary!.Name}」の辞書と登録語を保持し、同期先を切り替えます。");
             }
-            if (!await ShowDictionaryConfirmationAsync($"{peerName}と同期", string.Join(Environment.NewLine, details), "同期する"))
+            details.Add("以下をオフにすると、開始後の変更だけを同期します（初回追加 0語）。");
+            if (!await ShowDictionaryConfirmationAsync($"{peerName}と同期", string.Join(Environment.NewLine, details),
+                    "同期する", "登録済みの単語も同期する", companionChecked: true))
             {
                 return null;
             }
 
-            var next = await service.SyncWithSameNamePeerAsync(dictionary.Id, former, includeExisting: true);
+            bool includeExisting = ConfirmCompanion.IsChecked == true;
+            if (!includeExisting)
+            {
+                var currentPreview = await service.PreviewSameNamePeerAsync(dictionary.Id, former, includeExisting: false);
+                if (currentPreview with { Preview = preview.Preview } != preview)
+                    throw new InvalidOperationException("同期先が変更されました。もう一度確認してください。");
+            }
+            var next = await service.SyncWithSameNamePeerAsync(dictionary.Id, former, includeExisting);
             await RenderStateAsync(next);
             return next.LocalSharedDictionaries.Contains(dictionary.Id) ? $"{peerName}の同名辞書と同期しました" : "同期設定を保存しました";
         });
@@ -294,12 +306,12 @@ internal partial class MainWindow : Window
         $"{ImeName(target.Id.Ime)}「{target.Name}」（{target.WordCount:N0}語{target.PendingDescription}）";
 
     private async Task<bool> ShowDictionaryConfirmationAsync(string title, string message, string buttonText,
-        string? companion = null)
+        string? companion = null, bool companionChecked = false)
     {
         dictionaryDialogOpen = true;
         try
         {
-            return await ShowConfirmationAsync(title, message, buttonText, companion);
+            return await ShowConfirmationAsync(title, message, buttonText, companion, companionChecked);
         }
         finally
         {
@@ -320,10 +332,14 @@ internal partial class MainWindow : Window
         }
     }
 
-    private async void Cloud_Click(object sender, RoutedEventArgs e) =>
-        await RunActionAsync("PC間同期の設定を開いています…", async () =>
+    private async void Cloud_Click(object sender, RoutedEventArgs e) => await OpenCloudAsync(0);
+
+    private Task OpenCloudAsync(int tab) =>
+        RunActionAsync("PC間同期の設定を開いています…", async () =>
         {
-            new CloudWindow(service) { Owner = this }.ShowDialog();
+            openCloudWindow = new CloudWindow(service, tab) { Owner = this };
+            try { ShowDictionaryDialog(openCloudWindow); }
+            finally { openCloudWindow = null; }
             await RenderStateAsync(await service.RefreshAsync());
             return null;
         });
@@ -355,7 +371,7 @@ internal partial class MainWindow : Window
     }
 
     private async void DictionaryHold_Click(object sender, RoutedEventArgs e) =>
-        await OpenDictionaryActionAsync(new DictionaryHoldWindow(service, null));
+        await OpenDictionaryActionAsync(new DictionaryHoldWindow(service, selected?.Id));
 
     private async void DictionaryExport_Click(object sender, RoutedEventArgs e)
     {
@@ -378,7 +394,7 @@ internal partial class MainWindow : Window
     internal Task SyncNowAsync() =>
         RunStateActionAsync("同期しています…", "同期を確認しました", service.SyncAsync);
 
-    internal bool CanSyncFromTray => !busy && !closed;
+    internal bool CanSyncFromTray => !busy && !closed && !dialogSyncInProgress;
 
     private void Edit_Click(object sender, RoutedEventArgs e)
     {
@@ -668,7 +684,11 @@ internal partial class MainWindow : Window
         if (DictionaryList.ItemsSource is not null && !newPartTable && !dictionariesChanged &&
             state.Links.SequenceEqual(next.Links) &&
             state.LocalSharedDictionaries.SetEquals(next.LocalSharedDictionaries) &&
-            state.CloudSharedDictionaries.SetEquals(next.CloudSharedDictionaries))
+            state.CloudSharedDictionaries.SetEquals(next.CloudSharedDictionaries) &&
+            state.LocalProgress.Select(item => (item.Key, item.Value with { CheckedAt = null }))
+                .SequenceEqual(next.LocalProgress.Select(item => (item.Key, item.Value with { CheckedAt = null }))) &&
+            state.CloudProgress.Select(item => (item.Key, item.Value with { CheckedAt = null }))
+                .SequenceEqual(next.CloudProgress.Select(item => (item.Key, item.Value with { CheckedAt = null }))))
         {
             state = next;
             UpdateDictionaryEmptyState();
@@ -705,8 +725,8 @@ internal partial class MainWindow : Window
             .Where(dictionary => dictionary.Id.Ime == ime)
             .OrderBy(dictionary => dictionary.Name, StringComparer.CurrentCulture)
             .Select(dictionary => new DictionaryRow(dictionary, ImeName(ime),
-                state.LocalSharedDictionaries.Contains(dictionary.Id),
-                state.CloudSharedDictionaries.Contains(dictionary.Id)))
+                state.LocalProgress.GetValueOrDefault(dictionary.Id),
+                state.CloudProgress.GetValueOrDefault(dictionary.Id)))
             .ToArray();
         rendering = true;
         try
@@ -917,7 +937,8 @@ internal partial class MainWindow : Window
             statusIssues.Any(issue => issue.StartsWith("Microsoft IME　", StringComparison.Ordinal));
         CopyGoogleDiagnosticsButton.Visibility = canDiagnoseGoogle ? Visibility.Visible : Visibility.Collapsed;
         CopyMicrosoftDiagnosticsButton.Visibility = canDiagnoseMicrosoft ? Visibility.Visible : Visibility.Collapsed;
-        StatusText.Text = hasIssues ? statusIssues[0] : actionStatus;
+        StatusText.Text = hasIssues ? $"{actionStatus}  ｜  要確認 {statusIssues.Length:N0}件" : actionStatus;
+        StatusDetailsButton.Content = hasIssues ? $"要確認 ({statusIssues.Length:N0})" : "詳細";
         StatusText.SetResourceReference(ForegroundProperty, hasIssues ? "Issue" : "Muted");
     }
 
@@ -926,6 +947,7 @@ internal partial class MainWindow : Window
         if (!StatusDetails.IsOpen)
         {
             DiagnosticsStatus.Text = "";
+            RenderSyncDetails();
             _ = LoadGoogleVersionAsync();
         }
         StatusDetails.IsOpen = !StatusDetails.IsOpen;
@@ -960,7 +982,7 @@ internal partial class MainWindow : Window
         }
     }
 
-    private Task<bool> ShowConfirmationAsync(string title, string message, string buttonText, string? companion = null)
+    private Task<bool> ShowConfirmationAsync(string title, string message, string buttonText, string? companion = null, bool companionChecked = false)
     {
         if (closed)
         {
@@ -971,7 +993,7 @@ internal partial class MainWindow : Window
         ConfirmMessage.Text = message;
         ConfirmAction.Content = buttonText;
         ConfirmCompanionText.Text = companion ?? "";
-        ConfirmCompanion.IsChecked = false;
+        ConfirmCompanion.IsChecked = companionChecked;
         ConfirmCompanion.Visibility = companion is null ? Visibility.Collapsed : Visibility.Visible;
         ConfirmOverlay.Visibility = Visibility.Visible;
         CancelAction.Focus();
@@ -1001,26 +1023,21 @@ internal partial class MainWindow : Window
     private sealed record DictionaryDraft(string Identity, string Search, string Reading, string Surface, string Comment,
         uint? Part, DictionaryWord? Editing, IReadOnlyList<DictionaryWord> Words);
 
-    private sealed record DictionaryRow(ImeDictionary Dictionary, string Ime, bool LocalShared, bool CloudShared)
+    private sealed record DictionaryRow(ImeDictionary Dictionary, string Ime, DictionarySyncProgress? Local, DictionarySyncProgress? Cloud)
     {
         public string Name => Dictionary.Name;
         public string AutomationName => $"{Ime} {Name}";
         public string WordCount => $"{Dictionary.Words.Count:N0}件";
-        public bool IsShared => LocalShared || CloudShared;
-        public string ShareLabel => (LocalShared, CloudShared) switch
+        public bool IsShared => Local is not null || Cloud is not null;
+        public string ShareLabel => string.Join(" / ", new[] { Local is null ? null : ShortStatus("PC内", Local),
+            Cloud is null ? null : ShortStatus("PC間", Cloud) }.OfType<string>());
+        private static string ShortStatus(string scope, DictionarySyncProgress progress) => progress.Status switch
         {
-            (true, true) => "PC内・PC間同期",
-            (true, false) => "PC内同期",
-            (false, true) => "PC間同期",
-            _ => string.Empty
+            "差分なし" or "同期先を確認" => scope + " 確認済み",
+            _ => scope + " " + progress.Status
         };
-        public string ShareStatus => (LocalShared, CloudShared) switch
-        {
-            (true, true) => "同期中（PC内・PC間）",
-            (true, false) => "同期中（PC内）",
-            (false, true) => "同期中（PC間）",
-            _ => "同期なし"
-        };
+        public string ShareStatus => IsShared ? ShareLabel : "同期なし";
+
     }
 
     private sealed record WordRow(DictionaryWord Word, string Part)

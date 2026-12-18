@@ -18,16 +18,17 @@ internal partial class LocalSharingWindow : Window
     private bool busy;
     private bool closed;
 
-    private enum LinkMode { Add, Replace, Remove, CreatePeer, CreateReplacementPeer, SameName, ReplaceSameName }
+    private enum LinkMode { Add, Replace, Remove, CreatePeer, CreateReplacementPeer, SameName, ReplaceSameName, IncludeHeld }
 
-    public LocalSharingWindow(LocalDictionaryService service, LocalDictionaryState state, DictionaryId selected)
+    public LocalSharingWindow(LocalDictionaryService service, LocalDictionaryState state, DictionaryId selected, int initialTab = 0)
     {
         this.service = service;
         this.state = state;
         this.selected = selected;
         InitializeComponent();
-        Title = AppInfo.WindowTitle("同期設定");
+        Title = AppInfo.WindowTitle("PC内同期の設定");
         Render();
+        SettingsTabs.SelectedIndex = initialTab;
     }
 
     public bool Changed { get; private set; }
@@ -121,6 +122,7 @@ internal partial class LocalSharingWindow : Window
             operations.Add(new(LinkMode.Replace, "選んだ同期先を変更"));
             operations.Add(new(LinkMode.CreateReplacementPeer, $"{peerName}辞書を作成して選んだ同期先を変更"));
             operations.Add(new(LinkMode.Remove, "選んだ同期先を解除"));
+            operations.Add(new(LinkMode.IncludeHeld, "除外していた既存語を同期"));
         }
         LinkModePicker.ItemsSource = operations;
         LinkModePicker.SelectedIndex = 0;
@@ -158,6 +160,7 @@ internal partial class LocalSharingWindow : Window
             LinkMode.CreatePeer when NewPeerName.Text.Trim() is { Length: > 0 } name => new(Mode, null, null, name, include),
             LinkMode.CreateReplacementPeer when CurrentPeer is { } previous && NewPeerName.Text.Trim() is { Length: > 0 } name =>
                 new(Mode, null, previous, name, include),
+            LinkMode.IncludeHeld when CurrentPeer is { } peer => new(Mode, peer, null, null, true),
             LinkMode.Remove when CurrentPeer is { } peer => new(Mode, peer, null, null, false),
             LinkMode.Add when NewPeer is { } peer => new(Mode, peer, null, null, include),
             LinkMode.Replace when CurrentPeer is { } previous && NewPeer is { } peer => new(Mode, peer, previous, null, include),
@@ -190,6 +193,7 @@ internal partial class LocalSharingWindow : Window
                     selected, request.Name!, request.IncludeExisting, request.Previous),
                 LinkMode.SameName or LinkMode.ReplaceSameName => await service.SyncWithSameNamePeerAsync(
                     selected, request.Previous, request.IncludeExisting),
+                LinkMode.IncludeHeld => await service.IncludeHeldWordsAsync(selected, request.Peer!),
                 LinkMode.Remove => selected.Ime == ImeKind.Google
                     ? await service.RemoveLinkAsync(selected, request.Peer!)
                     : await service.RemoveLinkAsync(request.Peer!, selected),
@@ -210,6 +214,12 @@ internal partial class LocalSharingWindow : Window
         if (request.Mode == LinkMode.Remove)
             return $"「{source}」と{peerIme}の「{peer}」の同期を解除します。両方の辞書と登録単語は保持されます。";
 
+        if (request.Mode == LinkMode.IncludeHeld)
+        {
+            var held = (await service.PreviewHeldWordsAsync(selected, request.Peer!)).Preview;
+            return $"「{source}」と{peerIme}「{peer}」で除外していた既存語を同期します。{Environment.NewLine}" +
+                $"Google日本語入力へ追加 {held.ToGoogle:N0}件　Microsoft IMEへ追加 {held.ToMicrosoft:N0}件　要確認 {held.Skipped:N0}件";
+        }
         bool creating = request.Mode is LinkMode.CreatePeer or LinkMode.CreateReplacementPeer;
         var preview = sameName?.Preview ?? (creating
             ? await service.PreviewNewPeerAsync(selected, peer, request.IncludeExisting, request.Previous)
@@ -491,7 +501,7 @@ internal partial class LocalSharingWindow : Window
         bool sameName = Mode is LinkMode.SameName or LinkMode.ReplaceSameName;
         PeerFields.Visibility = VisibleWhen(!creating && !removing && !sameName);
         NewPeerFields.Visibility = VisibleWhen(creating);
-        IncludeExisting.Visibility = VisibleWhen(!removing);
+        IncludeExisting.Visibility = VisibleWhen(!removing && Mode != LinkMode.IncludeHeld);
         LinkButton.IsEnabled = !busy && ReadLinkRequest() is not null;
         LinkButton.Content = confirmedLink is null ? removing ? "解除内容を確認" : "反映件数を確認"
             : removing ? "同期を解除" : "同期する";

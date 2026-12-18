@@ -86,6 +86,9 @@ internal sealed record UnassignedLocalWord(string Id, DictionaryId Microsoft, Di
 internal sealed record LocalDestination(DictionaryId Microsoft, DictionaryId Google);
 internal sealed record LocalEditHint(DictionaryId Id, string Identity, DictionaryWord Original, DictionaryWord After);
 internal sealed record LocalDecisionGuard(DictionaryId Id, string Identity, string Fingerprint);
+internal sealed record DictionarySyncProgress(string Status, DateTimeOffset? CheckedAt, int Pending = 0,
+    int Conflicts = 0, int Routing = 0, string? Channel = null);
+
 internal sealed record LocalDictionaryState(IReadOnlyList<ImeDictionary> Dictionaries,
     IReadOnlyList<DictionaryLink> Links, IReadOnlyList<string> Messages)
 {
@@ -96,6 +99,10 @@ internal sealed record LocalDictionaryState(IReadOnlyList<ImeDictionary> Diction
             .OrderBy(item => item.Name, StringComparer.CurrentCulture).ToArray();
     }
 
+    public IReadOnlyDictionary<DictionaryId, DictionarySyncProgress> LocalProgress { get; init; } =
+        new Dictionary<DictionaryId, DictionarySyncProgress>();
+    public IReadOnlyDictionary<DictionaryId, DictionarySyncProgress> CloudProgress { get; init; } =
+        new Dictionary<DictionaryId, DictionarySyncProgress>();
     public IReadOnlyList<LocalWordConflict> LocalConflicts { get; init; } = [];
     public IReadOnlyList<UnassignedLocalWord> UnassignedWords { get; init; } = [];
     public IReadOnlyList<LocalDestination> DefaultGoogleDestinations { get; init; } = [];

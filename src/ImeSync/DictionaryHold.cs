@@ -1,8 +1,12 @@
 namespace ImeSync;
 
-internal sealed record DictionaryHoldIssue(DictionaryId Dictionary, string Name, string Code, string Reason);
+internal sealed record DictionaryHoldIssue(DictionaryId Dictionary, string Name, string Code, string Reason)
+{
+    public string Label => $"{(Dictionary.Ime == ImeKind.Microsoft ? "Microsoft IME" : "Google日本語入力")}「{Name}」";
+}
 internal sealed record DictionaryHoldView(DictionaryId Dictionary, string Name, IReadOnlyList<DictionaryHoldIssue> Issues)
 {
+    public string Label => $"{(Dictionary.Ime == ImeKind.Microsoft ? "Microsoft IME" : "Google日本語入力")}「{Name}」";
     public bool IsHeld => Issues.Count > 0;
 }
 internal sealed record DictionaryHoldRecheck(DictionaryHoldView Hold, IReadOnlyList<string> Messages);

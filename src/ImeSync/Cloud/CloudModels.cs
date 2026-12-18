@@ -33,6 +33,7 @@ internal sealed record CloudLane(CloudBinding Binding, string Identity, IReadOnl
     IReadOnlyList<CloudIntent> Edits, IReadOnlyList<CloudApply> Applying, bool Enabled = true, bool NeedsRebase = false)
 {
     public DateTimeOffset? LastCheckedAtUtc { get; init; }
+    public DateTimeOffset? LastSuccessfulSyncUtc { get; init; }
     public IReadOnlyList<Guid> RecoveryWordIds { get; init; } = [];
 }
 internal sealed record CloudEndpoint(CloudConnection Connection, IReadOnlyList<CloudLane> Lanes);

@@ -78,6 +78,21 @@ internal sealed partial class CloudSyncService
             dictionaries, conflicts, messages.Distinct().ToArray());
     }
 
+    internal IReadOnlyDictionary<DictionaryId, DictionarySyncProgress> Progress(IReadOnlyList<ImeDictionary> dictionaries)
+    {
+        return (Read().Active?.Lanes ?? []).Where(lane => lane.Enabled).ToDictionary(lane => lane.Binding.Dictionary, lane =>
+        {
+            var current = dictionaries.FirstOrDefault(item => item.Id == lane.Binding.Dictionary);
+            int pending = lane.Outbox.Sum(batch => batch.Operations.Length) + lane.Applying.Count;
+            int conflicts = CloudReplica.Heads(lane).Values.Count(heads => heads.Select(head => head.Word).Distinct().Skip(1).Any());
+            bool held = !CanUseSnapshot(lane, current) || lane.NeedsRebase ||
+                lastMessages.Any(message => message.StartsWith(lane.Binding.Name + "　", StringComparison.Ordinal));
+            return new DictionarySyncProgress(held ? "保留・要確認" : conflicts > 0 ? "競合" :
+                pending > 0 ? "反映待ち" : lane.LastSuccessfulSyncUtc is null ? "確認待ち" : "同期先を確認",
+                lane.LastSuccessfulSyncUtc, pending, conflicts, Channel: lane.Binding.Name);
+        });
+    }
+
     public IReadOnlySet<DictionaryId> ActiveBindings(IReadOnlyList<ImeDictionary> dictionaries)
     {
         var available = dictionaries.Where(dictionary => dictionary.ExcludedEntryCount == 0)
@@ -327,7 +342,7 @@ internal sealed partial class CloudSyncService
                         lane = updated;
                         profile = ReplaceLane(profile, profile.Active!, updated);
                     });
-                lane = lane with { LastCheckedAtUtc = DateTimeOffset.UtcNow };
+                lane = lane with { LastCheckedAtUtc = DateTimeOffset.UtcNow, LastSuccessfulSyncUtc = DateTimeOffset.UtcNow };
                 profile = ReplaceLane(profile, profile.Active!, lane);
                 catalogLanes.Add(lane);
             }

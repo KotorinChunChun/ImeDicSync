@@ -15,13 +15,13 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <ComboBox x:Name="DictionaryPicker" DisplayMemberPath="Name" SelectionChanged="Dictionary_Changed"
+        <ComboBox x:Name="DictionaryPicker" DisplayMemberPath="Label" SelectionChanged="Dictionary_Changed"
                   AutomationProperties.Name="保留中の辞書" AutomationProperties.AutomationId="HeldDictionary" />
         <DataGrid x:Name="Issues" Grid.Row="1" Margin="0,8,0,7" AutoGenerateColumns="False" IsReadOnly="True"
                   CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Single"
                   SelectionChanged="Reason_Changed" AutomationProperties.Name="保留理由">
             <DataGrid.Columns>
-                <DataGridTextColumn Header="対象辞書" Binding="{Binding Name}" Width="2*" />
+                <DataGridTextColumn Header="対象辞書" Binding="{Binding Label}" Width="2*" />
                 <DataGridTextColumn Header="保留理由" Binding="{Binding Reason}" Width="5*">
                     <DataGridTextColumn.ElementStyle>
                         <Style TargetType="TextBlock"><Setter Property="TextWrapping" Value="Wrap" /></Style>

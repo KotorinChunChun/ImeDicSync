@@ -320,6 +320,7 @@
                        PlacementTarget="{Binding ElementName=StatusDetailsButton}">
                     <Border Background="White" BorderBrush="{StaticResource Line}" BorderThickness="1" Padding="7" Width="440">
                         <StackPanel>
+                            <TextBlock x:Name="SelectedSyncDetails" Margin="0,0,0,4" TextWrapping="Wrap" />
                             <ScrollViewer MaxHeight="160" VerticalScrollBarVisibility="Auto">
                                 <ItemsControl x:Name="StatusMessageList" AutomationProperties.AutomationId="StatusMessages">
                                     <ItemsControl.ItemTemplate>
@@ -336,6 +337,7 @@
                                         Padding="7,2" Click="ApproveGoogleVersion_Click"
                                         AutomationProperties.AutomationId="ApproveGoogleVersion" />
                             </StackPanel>
+                            <WrapPanel x:Name="StatusSuggestedActions" Margin="0,4,0,0" />
                             <WrapPanel Margin="0,4,0,0">
                                 <Button x:Name="CopyMicrosoftDiagnosticsButton" Content="Microsoft IME辞書の診断をコピー"
                                         Padding="7,2" Margin="0,0,8,0" Click="CopyDiagnostics_Click"

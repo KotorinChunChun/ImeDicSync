@@ -45,7 +45,7 @@
                             <Label x:Name="NewPeerLabel" Content="新しい辞書名" Target="{Binding ElementName=NewPeerName}" Style="{StaticResource DictionaryDialogLabel}" />
                             <TextBox x:Name="NewPeerName" TextChanged="LinkDraft_Changed" AutomationProperties.AutomationId="LocalSharingNewPeerName" />
                         </StackPanel>
-                        <CheckBox x:Name="IncludeExisting" Content="既に登録されている単語も同期する" Margin="0,9,0,0"
+                        <CheckBox x:Name="IncludeExisting" Content="既に登録されている単語も同期する" IsChecked="True" Margin="0,9,0,0"
                                   Checked="LinkDraft_Changed" Unchecked="LinkDraft_Changed"
                                   AutomationProperties.AutomationId="IncludeExistingWords" />
                         <TextBlock x:Name="LinkPreviewText" Background="#F3F6FA" Padding="8" Margin="0,9,0,0" Visibility="Collapsed"

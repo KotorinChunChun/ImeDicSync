@@ -14,11 +14,12 @@ internal partial class CloudWindow : Window
     private bool busy;
     private bool closed;
 
-    public CloudWindow(LocalDictionaryService service)
+    public CloudWindow(LocalDictionaryService service, int initialTab = 0)
     {
         this.service = service;
         InitializeComponent();
         Title = AppInfo.WindowTitle("PC間同期");
+        SettingsTabs.SelectedIndex = initialTab;
         ProviderPicker.ItemsSource = new[]
         {
             new ProviderRow(CloudBackend.GitHub, "GitHub"),
@@ -52,6 +53,13 @@ internal partial class CloudWindow : Window
                 return null;
             });
         }
+    }
+
+    internal async Task RefreshAfterAutomaticSyncAsync()
+    {
+        if (busy || closed) return;
+        var latest = await service.GetCloudStateAsync();
+        if (!busy && !closed) RenderState(latest);
     }
 
     private void Window_Closed(object? sender, EventArgs e)
