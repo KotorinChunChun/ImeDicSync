@@ -140,6 +140,7 @@ internal sealed partial class DictionaryBackupWindow : Window
             DictionaryBackupReason.Import => "取り込み前",
             DictionaryBackupReason.Deletion => "削除前",
             DictionaryBackupReason.Copy => "コピー前",
+            DictionaryBackupReason.WordEdit => "単語の変更前",
             _ => "同期設定変更前"
         };
     }

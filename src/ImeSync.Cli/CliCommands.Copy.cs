@@ -2,7 +2,7 @@ namespace ImeSync;
 
 internal sealed partial class CliCommands
 {
-    private async Task<object> CopyDictionaryWordsAsync(string[] args)
+    private async Task<object> CopyDictionaryWordsAsync(string[] args, bool move = false)
     {
         var options = new CliArguments(args, ["words", "confirm", "keep"]);
         options.RequireCount(2);
@@ -23,7 +23,8 @@ internal sealed partial class CliCommands
                 throw new CliUsageException("--keep はプレビュー後に --confirm と一緒に使います。");
             var preview = await service.PreviewDictionaryCopyAsync(source, destination, selection);
             return new { applied = false, source = Key(source), destination = Key(destination), preview.Added,
-                preview.Updated, preview.Unchanged, preview.Conflicts, preview.Skipped, confirmation = preview.Fingerprint };
+                preview.Updated, preview.Unchanged, preview.Conflicts, preview.Skipped, preview.Consolidated, preview.AffectedDestinations,
+                preview.CanMove, confirmation = move ? Fingerprint(new { move, preview.Fingerprint }) : preview.Fingerprint };
         }
         var choices = new Dictionary<string, string>(StringComparer.Ordinal);
         if (options.Get("keep") is { } values)
@@ -36,7 +37,14 @@ internal sealed partial class CliCommands
                     throw new CliUsageException("--keep は差分ごとに「差分ID=候補ID」を1件指定し、複数件はカンマで区切ってください。");
             }
         }
-        var result = await service.ApplyDictionaryCopyAsync(source, destination, selection, expected, choices);
+        if (move)
+        {
+            var current = await service.PreviewDictionaryCopyAsync(source, destination, selection);
+            if (expected != Fingerprint(new { move, current.Fingerprint }))
+                throw new InvalidOperationException("移動内容が変わりました。再確認してください。");
+            expected = current.Fingerprint;
+        }
+        var result = await service.ApplyDictionaryCopyAsync(source, destination, selection, expected, choices, move);
         return new { applied = true, source = Key(source), destination = Key(destination), summary = DictionarySummary(result, null) };
     }
 

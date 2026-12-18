@@ -39,6 +39,8 @@ internal sealed partial class DictionaryCopyWindow : Window
     }
 
     public LocalDictionaryState? Result { get; private set; }
+    public bool Moved { get; private set; }
+    private void Move_Changed(object sender, RoutedEventArgs e) => UpdateApplyButton();
     private IReadOnlyList<DictionaryWord>? Scope => AllScope.IsChecked == true ? null : selected;
 
     private static string Describe(ImeDictionary dictionary) =>
@@ -63,6 +65,7 @@ internal sealed partial class DictionaryCopyWindow : Window
         preview = null;
         conflicts = [];
         ApplyButton.IsEnabled = false;
+        MoveWords.IsEnabled = false;
         DecisionPanel.Visibility = Visibility.Collapsed;
         SkipList.Visibility = Visibility.Collapsed;
         Summary.Text = "";
@@ -83,7 +86,11 @@ internal sealed partial class DictionaryCopyWindow : Window
             DecisionPanel.Visibility = conflicts.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
             SkipList.ItemsSource = result.Skipped.Select(item => $"{item.Word.Reading}　{item.Word.Surface}　{item.Reason}").ToArray();
             SkipList.Visibility = result.Skipped.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            Summary.Text = $"追加 {result.Added:N0}　更新 {result.Updated:N0}　変更なし {result.Unchanged:N0}　選択待ち {conflicts.Length:N0}　対象外 {result.Skipped.Count:N0}";
+            Summary.Text = $"追加 {result.Added:N0}　更新 {result.Updated:N0}　変更なし {result.Unchanged:N0}　統合で減る登録 {result.Consolidated:N0}　選択待ち {conflicts.Length:N0}　対象外 {result.Skipped.Count:N0}";
+            if (result.AffectedDestinations.Count > 0)
+                Summary.Text += Environment.NewLine + "変更が届く同期先　" + string.Join("、", result.AffectedDestinations);
+            MoveWords.IsEnabled = result.CanMove;
+            if (!result.CanMove) MoveWords.IsChecked = false;
             Status.Text = result.Added + result.Updated + conflicts.Length == 0 ? "コピー先に反映する変更はありません。" : "";
             UpdateApplyButton();
         }
@@ -108,21 +115,30 @@ internal sealed partial class DictionaryCopyWindow : Window
 
     private void UpdateApplyButton()
     {
-        ApplyButton.IsEnabled = !applying && preview is not null && preview.Added + preview.Updated + conflicts.Length > 0 &&
-                                conflicts.All(row => row.Choice is not null);
+        if (ApplyButton is null) return;
+        bool move = MoveWords?.IsChecked == true;
+        ApplyButton.Content = move ? "移動する" : "コピーする";
+        ApplyButton.IsEnabled = !applying && preview is not null &&
+            (move ? preview.CanMove : preview.Added + preview.Updated + conflicts.Length > 0) &&
+            conflicts.All(row => row.Choice is not null);
     }
 
     private async void Copy_Click(object sender, RoutedEventArgs e)
     {
         if (applying || preview is not { } current || Destination.SelectedItem is not Target target ||
             conflicts.Any(row => row.Choice is null)) return;
+        bool move = MoveWords.IsChecked == true;
+        if (move && ChoiceWindow.Select(this, "単語を移動",
+            $"{Describe(source)}から{Describe(target.Dictionary)}へ移動します。元の辞書からの削除は同期先にも反映されます。",
+            "移動する") is null) return;
         applying = true;
         Settings.IsEnabled = DecisionPanel.IsEnabled = ApplyButton.IsEnabled = false;
         Status.Text = "コピーしています…";
         try
         {
             var choices = conflicts.ToDictionary(row => row.Conflict.Id, row => row.Choice!.Id);
-            Result = await service.ApplyDictionaryCopyAsync(source.Id, target.Dictionary.Id, Scope, current.Fingerprint, choices);
+            Result = await service.ApplyDictionaryCopyAsync(source.Id, target.Dictionary.Id, Scope, current.Fingerprint, choices, move);
+            Moved = move;
             applying = false;
             DialogResult = true;
         }

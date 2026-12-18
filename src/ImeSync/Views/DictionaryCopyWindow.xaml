@@ -23,6 +23,8 @@
                 <ComboBox x:Name="Destination" DisplayMemberPath="Name" IsSynchronizedWithCurrentItem="False"
                           SelectionChanged="Destination_Changed" AutomationProperties.AutomationId="CopyDestination" />
             </DockPanel>
+            <CheckBox x:Name="MoveWords" Content="移動する（コピー先の保存を確認してから元の単語を削除）"
+                      Checked="Move_Changed" Unchecked="Move_Changed" IsEnabled="False" Margin="0,7,0,0" />
             <TextBlock x:Name="Summary" Margin="0,8,0,5" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
         </StackPanel>
         <DockPanel DockPanel.Dock="Bottom" LastChildFill="True" Margin="0,7,0,0">

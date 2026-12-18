@@ -108,6 +108,7 @@ internal static class Program
         await CheckGoogleReadingAliases();
         await CheckDuplicatesAndFingerprint();
         await CheckPartialRetry();
+        await CheckMoveAndBatch();
         await CheckChangeDuringValidation();
     }
 
@@ -211,6 +212,25 @@ internal static class Program
         Check(f.Destination.Count == 0 && (await f.Service.ListDictionaryBackupsAsync(f.Target)).Count == 0,
             "変更の再確認前に辞書を操作した");
         Console.WriteLine("成功　保存前の品詞確認中に純正辞書が変わった場合は差分を再確認");
+    }
+
+    private static async Task CheckMoveAndBatch()
+    {
+        using var f = new Fixture(ImeKind.Google, ImeKind.Microsoft);
+        var first = new DictionaryWord("かたかな", "合成語", 1);
+        var second = new DictionaryWord("ほか", "既存語", 1);
+        f.Origin.AddRange([first, second]);
+        var preview = await f.Preview([first]);
+        Check(preview.CanMove && DictionarySearch.Matches(first, "名詞", DictionarySearch.Normalize("ｶﾀｶﾅ")),
+            "幅とかなを吸収する検索、または移動プレビュー");
+        await f.Service.ApplyDictionaryCopyAsync(f.Source, f.Target, [first], preview.Fingerprint, new Dictionary<string,string>(), move: true);
+        Check(f.Origin.SequenceEqual([second]) && f.Destination.SequenceEqual([first with { PartOfSpeech = 100 }]), "保存後に選択語だけを移動");
+        var deleted = new WordChange(second, null);
+        await f.Service.EditWordsAsync(f.Source, f.Source.Value, [deleted]);
+        await f.Service.EditWordsAsync(f.Source, f.Source.Value, [new(null, second)]);
+        Check(f.Origin.SequenceEqual([second]) && (await f.Service.ListDictionaryBackupsAsync(f.Source)).Count >= 3,
+            "削除と取り消しで対象外の語を保持し、操作前の状態を保存");
+        Console.WriteLine("成功　表記ゆれの検索、選択語の移動、削除・取り消しとバックアップ");
     }
 
     private static async Task CheckPartialRetry()

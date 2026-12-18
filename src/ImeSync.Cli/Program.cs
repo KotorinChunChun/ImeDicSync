@@ -97,6 +97,7 @@ internal static class Program
         dictionaries create <microsoft|google> <辞書名> [--single]
         dictionaries import <書き出し元IME> <テキスト> <取込先IME> (--into <辞書ID> | --name <辞書名>) [--sync] [--confirm <確認値>]
         dictionaries copy <元辞書ID> <先辞書ID> [--words <単語ID,...>] [--confirm <確認値> [--keep <差分ID=候補ID,...>]]
+        dictionaries move <元辞書ID> <先辞書ID> [--words <単語ID,...>] [--confirm <確認値> [--keep <差分ID=候補ID,...>]]
         dictionaries copy-dic <MS辞書ファイル> <辞書名> [--google <辞書ID>] [--include-existing] [--confirm <確認値>]
         dictionaries path <Microsoft辞書ID>
         dictionaries delete <辞書ID> [--only] [--confirm <確認値>]
@@ -113,6 +114,9 @@ internal static class Program
         parts <microsoft|google>
 
         words list <辞書ID> [--search <文字列>]
+        words search <文字列>
+        words batch <辞書ID> <単語ID,...> [--delete | --pos <品詞>] [--confirm <確認値>]
+        sync include-held <辞書ID> <相手辞書ID> [--confirm <確認値>]
         words add <辞書ID> <よみ> <単語> <品詞コード> [--comment <文字列>] [--variant <属性>]
         words edit <辞書ID> <現在のよみ> <現在の単語> <現在の品詞コード>
             [--match-variant <現在の属性>] [--reading <変更後のよみ>] [--surface <変更後の単語>]

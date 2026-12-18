@@ -26,7 +26,8 @@ internal sealed class LocalSyncPlan
     private readonly List<LinkState> next = [];
 
     public LocalSyncPlan(SyncProfile profile, IReadOnlyList<ImeDictionary> dictionaries,
-        (DictionaryId Id, WordKey Key)? explicitMicrosoftDeletion = null)
+        (DictionaryId Id, WordKey Key)? explicitMicrosoftDeletion = null,
+        IReadOnlySet<(DictionaryId, WordKey)>? explicitMicrosoftDeletions = null)
     {
         this.dictionaries = dictionaries.ToDictionary(dictionary => dictionary.Id, dictionary => new WordIndex(dictionary));
         retained = profile.Retained.Where(IsRetained).ToList();
@@ -78,7 +79,7 @@ internal sealed class LocalSyncPlan
                     {
                         continue;
                     }
-                    if (!shared || explicitMicrosoftDeletion == msId)
+                    if (!shared || explicitMicrosoftDeletion == msId || explicitMicrosoftDeletions?.Contains(msId) == true)
                     {
                         Put(google, g, null);
                         continue;

@@ -6,7 +6,12 @@ internal sealed record WordCopyOption(string Id, bool FromSource, DictionaryWord
 internal sealed record WordCopyConflict(string Id, string Reading, string Surface, IReadOnlyList<WordCopyOption> Options);
 internal sealed record WordCopyIssue(DictionaryWord Word, string Reason);
 internal sealed record WordCopyPreview(int Added, int Updated, int Unchanged, IReadOnlyList<WordCopyConflict> Conflicts,
-    IReadOnlyList<WordCopyIssue> Skipped, string Fingerprint);
+    IReadOnlyList<WordCopyIssue> Skipped, string Fingerprint)
+{
+    public int Consolidated { get; init; }
+    public IReadOnlyList<string> AffectedDestinations { get; init; } = [];
+    public bool CanMove { get; init; }
+}
 
 internal sealed partial class LocalDictionaryService
 {
@@ -20,13 +25,17 @@ internal sealed partial class LocalDictionaryService
     });
 
     public Task<LocalDictionaryState> ApplyDictionaryCopyAsync(DictionaryId source, DictionaryId destination,
-        IReadOnlyList<DictionaryWord>? selection, string fingerprint, IReadOnlyDictionary<string, string> choices) => Run(() =>
+        IReadOnlyList<DictionaryWord>? selection, string fingerprint, IReadOnlyDictionary<string, string> choices, bool move = false) => Run(() =>
     {
         var profile = ReadSettledProfile();
         var view = ReadDictionaries();
         var plan = PrepareWordCopy(profile, view, source, destination, selection);
         if (plan.Preview.Fingerprint != fingerprint)
             throw new InvalidOperationException("辞書またはコピー内容が変わりました。差分を確認し直してください。");
+        var origin = RequireModel(view, source);
+        var moving = move ? (selection ?? origin.Words).Distinct().ToArray() : [];
+        if (move && !plan.Preview.CanMove)
+            throw new InvalidOperationException("同期でつながっている辞書間や、コピーできない語を含む選択は移動できません。");
         if (choices.Count != plan.Preview.Conflicts.Count)
             throw new ArgumentException("すべての差分について、残す内容を1件ずつ選んでください。");
 
@@ -45,7 +54,7 @@ internal sealed partial class LocalDictionaryService
             expected.Add(CopyKey.For(saved, destination.Ime == ImeKind.Microsoft), saved);
             changes.AddRange(group.Changes(saved));
         }
-        if (changes.Count == 0) return ToState(view, profile);
+        if (changes.Count == 0 && !move) return ToState(view, profile);
 
         if (providers[destination.Ime] is ICopyWriteValidator validator)
         {
@@ -56,15 +65,33 @@ internal sealed partial class LocalDictionaryService
             if (plan.Preview.Fingerprint != fingerprint)
                 throw new InvalidOperationException("辞書またはコピー内容が変わりました。差分を確認し直してください。");
         }
-        SaveDictionaryBackups(DictionaryBackupReason.Copy, [plan.Destination]);
-        var result = ApplyWordEdits(profile, view, plan.Destination, changes);
+        if (changes.Count > 0) SaveDictionaryBackups(DictionaryBackupReason.Copy, [plan.Destination]);
+        var result = changes.Count > 0 ? ApplyWordEdits(profile, view, plan.Destination, changes) : ToState(view, profile);
         var current = result.Dictionaries.SingleOrDefault(item => item.Id == destination);
         if (current is null || current.ExcludedEntryCount != 0 || current.Identity != plan.Destination.Identity)
             throw new InvalidOperationException("コピー先の辞書を読み直せません。同期状況を確認してください。");
         var actual = current.Words.ToLookup(word => CopyKey.For(word, destination.Ime == ImeKind.Microsoft));
         if (expected.Any(entry => !actual[entry.Key].SequenceEqual([entry.Value])))
             throw new InvalidOperationException("コピー結果を確認できません。同期の保留を確認してから、差分を確認し直してください。");
-        return result;
+        if (!move) return result;
+
+        profile = ReadSettledProfile();
+        view = ReadDictionaries();
+        var latestSource = RequireModel(view, source);
+        RequireCompleteDictionary(latestSource);
+        var latestTarget = RequireModel(view, destination);
+        if (latestSource.Identity != origin.Identity || !moving.All(latestSource.Words.Contains) ||
+            latestTarget.Identity != plan.Destination.Identity || latestTarget.ExcludedEntryCount != 0 ||
+            expected.Any(entry => !latestTarget.Words.Where(word => CopyKey.For(word, destination.Ime == ImeKind.Microsoft) == entry.Key)
+                .SequenceEqual([entry.Value])) || Connected(profile, source).Contains(destination))
+            throw new InvalidOperationException("コピー先を確認しましたが、辞書の状態が変わったため元の単語は削除していません。");
+        SaveDictionaryBackups(DictionaryBackupReason.WordEdit, [latestSource]);
+        var moved = ApplyWordEdits(profile, view, latestSource, moving.Select(word => new WordChange(word, null)).ToArray(),
+            explicitUserEdit: true);
+        var savedSource = moved.Dictionaries.FirstOrDefault(item => item.Id == source && item.Identity == origin.Identity);
+        if (savedSource is null || savedSource.ExcludedEntryCount != 0 || moving.Any(savedSource.Words.Contains))
+            throw new InvalidOperationException("コピー先への保存は確認しました。コピー元の削除結果は同期状況を確認してください。");
+        return moved;
     });
 
     private CopyPlan PrepareWordCopy(SyncProfile profile, DictionaryView view, DictionaryId sourceId,
@@ -156,15 +183,26 @@ internal sealed partial class LocalDictionaryService
 
         // Include both actual snapshots and the outcome of the observation-time comparison.
         // A stable row count or a change only to a comment must never authorize an older preview.
+        var related = Connected(profile, destinationId);
+        var sending = cloud.Progress(view.Dictionaries);
+        var effects = view.Dictionaries.Where(dictionary => dictionary.Id != destinationId && related.Contains(dictionary.Id))
+            .Select(dictionary => $"{(dictionary.Id.Ime == ImeKind.Google ? "Google日本語入力" : "Microsoft IME")}「{dictionary.Name}」")
+            .Concat(sending.Where(entry => related.Contains(entry.Key)).Select(entry => $"PC間「{entry.Value.Channel}」"))
+            .Distinct().Order(StringComparer.Ordinal).ToArray();
         var token = Hash(JsonSerializer.SerializeToUtf8Bytes(new
         {
             Source = Guard(source), Destination = Guard(destination), SourceName = source.Name, DestinationName = destination.Name,
-            Selection = selected?.Select(CopyWordId).Order(StringComparer.Ordinal),
+            Selection = selected?.Select(CopyWordId).Order(StringComparer.Ordinal), Effects = effects,
             Links = profile.Links.Where(link => link.Link.Google == destinationId || link.Link.Microsoft == destinationId)
                 .Select(link => link.Link).OrderBy(link => link.Google.Value, StringComparer.Ordinal),
             Groups = groups.Select(g => new { g.Id, Winner = g.Automatic?.Option.Id, Options = g.Candidates.Select(c => c.Option) })
         }));
-        return new(new(added, updated, unchanged, conflicts, skipped, token), destination, groups);
+        return new(new(added, updated, unchanged, conflicts, skipped, token)
+        {
+            Consolidated = groups.Sum(group => Math.Max(0, group.Existing.Length - 1)),
+            AffectedDestinations = effects,
+            CanMove = groups.Count > 0 && skipped.Count == 0 && !related.Contains(sourceId)
+        }, destination, groups);
 
         CopyCandidate Candidate(DictionaryWord original, DictionaryWord mapped, DictionaryId dictionary, bool fromSource)
         {
@@ -172,6 +210,22 @@ internal sealed partial class LocalDictionaryService
             string id = (fromSource ? "source-" : "destination-") + CopyWordId(original);
             return new(new(id, fromSource, original, observation?.DetectedAt), mapped, observation);
         }
+    }
+
+    private static HashSet<DictionaryId> Connected(SyncProfile profile, DictionaryId initial)
+    {
+        var result = new HashSet<DictionaryId> { initial };
+        var queue = new Queue<DictionaryId>();
+        queue.Enqueue(initial);
+        while (queue.TryDequeue(out var id))
+        {
+            foreach (var link in profile.Links.Where(item => item.Link.Google == id || item.Link.Microsoft == id))
+            {
+                var peer = link.Link.Google == id ? link.Link.Microsoft : link.Link.Google;
+                if (result.Add(peer)) queue.Enqueue(peer);
+            }
+        }
+        return result;
     }
 
     private static CopyCandidate? ChooseCopyCandidate(IReadOnlyList<CopyCandidate> candidates)

@@ -215,7 +215,8 @@ internal sealed partial class LocalDictionaryService : IDisposable
         {
             throw new InvalidOperationException("ユーザー辞書が切り替わりました。辞書を再読み込みしてください。");
         }
-        return ApplyWordEdits(profile, view, model, [change]);
+        SaveDictionaryBackups(DictionaryBackupReason.WordEdit, [model]);
+        return ApplyWordEdits(profile, view, model, [change], explicitUserEdit: true);
     });
 
     private static void EnsureWordEditAllowed(SyncProfile profile, DictionaryId id)
@@ -231,7 +232,7 @@ internal sealed partial class LocalDictionaryService : IDisposable
     }
 
     private LocalDictionaryState ApplyWordEdits(SyncProfile profile, DictionaryView view, ImeDictionary model,
-        IReadOnlyList<WordChange> changes)
+        IReadOnlyList<WordChange> changes, bool explicitUserEdit = false)
     {
         var id = model.Id;
         var words = model.Words.ToList();
@@ -249,9 +250,10 @@ internal sealed partial class LocalDictionaryService : IDisposable
             cloud.NoteEdit(model, change);
             withHint = RecordEditHint(withHint, model, change);
         }
-        // An explicit deletion is a single-word edit. Backup restoration only adds or replaces words.
-        (DictionaryId, WordKey)? explicitDelete = id.Ime == ImeKind.Microsoft &&
-            changes.Count == 1 && changes[0] is { Before: { } deleted, After: null } ? (id, WordKey.Of(deleted)) : null;
+        var explicitDeletes = explicitUserEdit && id.Ime == ImeKind.Microsoft
+            ? changes.Where(change => change is { Before: not null, After: null })
+                .Select(change => (id, WordKey.Of(change.Before!))).ToHashSet()
+            : null;
         if (profile.Pending is not null || IsUnavailableForLocalSync(id, view, profile.Links))
         {
             if (!ReferenceEquals(withHint, profile))
@@ -264,7 +266,7 @@ internal sealed partial class LocalDictionaryService : IDisposable
 
         profile = withHint;
         view.Dictionaries[view.Dictionaries.IndexOf(model)] = model with { Words = words };
-        var plan = new LocalSyncPlan(profile, view.Dictionaries, explicitDelete);
+        var plan = new LocalSyncPlan(profile, view.Dictionaries, explicitMicrosoftDeletions: explicitDeletes);
         foreach (var change in changes)
         {
             NoteMirroredEdit(profile, view, id, change, plan.Batch);

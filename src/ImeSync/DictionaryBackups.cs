@@ -5,7 +5,7 @@ using System.Text.Json;
 
 namespace ImeSync;
 
-internal enum DictionaryBackupReason { Import, Deletion, SharingChanged, Copy }
+internal enum DictionaryBackupReason { Import, Deletion, SharingChanged, Copy, WordEdit }
 internal sealed record DictionaryBackupSummary(Guid Id, DateTimeOffset SavedAt, DictionaryBackupReason Reason,
     DictionaryId Dictionary, string Name, int WordCount);
 internal sealed record DictionaryBackupDiff(string Id, DictionaryWord Saved, DictionaryWord? Current, string? BlockedReason);

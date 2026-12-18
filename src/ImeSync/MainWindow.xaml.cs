@@ -349,6 +349,8 @@ internal partial class MainWindow : Window
         var menu = DictionaryActionsButton.ContextMenu;
         menu.PlacementTarget = DictionaryActionsButton;
         WordStatusMenuItem.IsEnabled = selected is not null;
+        BulkPartMenuItem.IsEnabled = selected is { ExcludedEntryCount: 0 } && WordList.SelectedItems.Count > 0;
+        UndoWordMenuItem.IsEnabled = lastWordEdit is not null;
         BackupMenuItem.IsEnabled = selected is not null;
         ExportMenuItem.IsEnabled = selected is { ExcludedEntryCount: 0 };
         menu.IsOpen = true;
@@ -396,7 +398,7 @@ internal partial class MainWindow : Window
 
     internal bool CanSyncFromTray => !busy && !closed && !dialogSyncInProgress;
 
-    private void Edit_Click(object sender, RoutedEventArgs e)
+    private async void Edit_Click(object sender, RoutedEventArgs e)
     {
         if (busy || selected is not { ExcludedEntryCount: 0 } || WordList.SelectedItems.Count != 1 || WordList.SelectedItem is not WordRow row ||
             PartInput.Items.OfType<PartOfSpeech>().FirstOrDefault(part => part.Code == row.Word.PartOfSpeech) is not { } partChoice)
@@ -404,6 +406,19 @@ internal partial class MainWindow : Window
             return;
         }
 
+        if (editingWord == row.Word) { ReadingInput.Focus(); return; }
+        if (HasUnsavedWordInput())
+        {
+            var choice = ChoiceWindow.Select(this, "未保存の入力", "入力中の内容を保存してから、選んだ単語を編集できます。",
+                "保存して移動", "破棄して移動");
+            if (choice is null) return;
+            if (choice == 0)
+            {
+                if (!CanRegister()) { SetStatus("よみと単語を入力してから保存してください"); return; }
+                await RegisterAsync();
+                if (HasUnsavedWordInput()) return;
+            }
+        }
         editingWord = row.Word;
         ReadingInput.Text = row.Reading;
         SurfaceInput.Text = row.Surface;
@@ -455,7 +470,9 @@ internal partial class MainWindow : Window
         }
         if (dictionary.Words.Any(existing => existing != before && WordKey.Of(existing) == WordKey.Of(word)))
         {
-            ShowStatusDetails(state.Messages.Prepend("同じよみ・単語・品詞が、この辞書に登録されています。"));
+            var duplicate = dictionary.Words.First(existing => existing != before && WordKey.Of(existing) == WordKey.Of(word));
+            SetStatus("同じよみ・単語・品詞が登録済みです");
+            OfferReveal(dictionary.Id, duplicate, "登録済みの単語を表示");
             return;
         }
 
@@ -471,6 +488,8 @@ internal partial class MainWindow : Window
             }
 
             ResetWordEntry();
+            RememberWordEdit(dictionary, [new(before, word)]);
+            OfferReveal(dictionary.Id, word);
             registered = true;
             return before is null ? "単語を登録しました" : "単語を更新しました";
         });
@@ -564,14 +583,10 @@ internal partial class MainWindow : Window
 
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
-        if (selected is null || WordList.SelectedItems.Count != 1 || WordList.SelectedItem is not WordRow row)
-        {
-            return;
-        }
-
-        var dictionary = selected;
+        if (selected is not { } dictionary || SelectedWords() is not { Length: > 0 } words) return;
         var peers = LinkedDictionaries(dictionary.Id).Select(item => item.Name).ToArray();
-        string summary = $"「{dictionary.Name}」から「{row.Word.Surface}」を削除します。";
+        string summary = words.Length == 1 ? $"「{dictionary.Name}」から「{words[0].Surface}」を削除します。"
+            : $"「{dictionary.Name}」から選択した {words.Length:N0} 語を削除します。";
         if (peers.Length > 0)
         {
             summary += $"\n同期で変更が伝わる辞書　{string.Join("、", peers)}";
@@ -589,8 +604,10 @@ internal partial class MainWindow : Window
                 return null;
             }
 
-            await RenderStateAsync(await service.EditAsync(dictionary.Id, new WordChange(row.Word, null), dictionary.Identity));
-            if (editingWord == row.Word)
+            var changes = words.Select(word => new WordChange(word, null)).ToArray();
+            await RenderStateAsync(await service.EditWordsAsync(dictionary.Id, dictionary.Identity, changes));
+            RememberWordEdit(dictionary, changes);
+            if (editingWord is { } editing && words.Contains(editing))
             {
                 ResetWordEntry();
             }
@@ -756,6 +773,7 @@ internal partial class MainWindow : Window
         try
         {
             ShowDictionary((DictionaryList.SelectedItem as DictionaryRow)?.Dictionary);
+            RevealWordButton.Visibility = Visibility.Collapsed;
         }
         finally
         {
@@ -779,6 +797,7 @@ internal partial class MainWindow : Window
     private void ShowDictionary(ImeDictionary? dictionary)
     {
         selected = dictionary;
+        if (revealWord?.Id != dictionary?.Id) RevealWordButton.Visibility = Visibility.Collapsed;
         UpdateDictionaryEmptyState();
         DictionaryDraft? draft = null;
         if (dictionary is not null)
@@ -819,13 +838,10 @@ internal partial class MainWindow : Window
 
     private void RenderWords(IReadOnlyList<DictionaryWord>? previous = null)
     {
-        var query = SearchInput.Text.Trim();
+        var query = DictionarySearch.Normalize(SearchInput.Text.Trim());
         var words = (selected?.Words ?? [])
             .Select(word => new WordRow(word, PartName(word.PartOfSpeech)))
-            .Where(row => query.Length == 0 || row.Reading.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                          row.Surface.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                          row.Comment.Contains(query, StringComparison.OrdinalIgnoreCase) ||
-                          row.Part.Contains(query, StringComparison.OrdinalIgnoreCase))
+            .Where(row => DictionarySearch.Matches(row.Word, row.Part, query))
             .ToArray();
         WordList.ItemsSource = words;
         if (previous is { Count: > 0 })
@@ -881,7 +897,7 @@ internal partial class MainWindow : Window
         bool canEdit = selected is { ExcludedEntryCount: 0 };
         RegisterButton.IsEnabled = !busy && CanRegister();
         CopyWordsButton.IsEnabled = !busy && canEdit;
-        DeleteButton.IsEnabled = !busy && canEdit && WordList.SelectedItems.Count == 1;
+        DeleteButton.IsEnabled = !busy && canEdit && WordList.SelectedItems.Count > 0;
         EditButton.IsEnabled = !busy && canEdit && WordList.SelectedItems.Count == 1 && WordList.SelectedItem is WordRow row &&
                                PartInput.Items.OfType<PartOfSpeech>().Any(part => part.Code == row.Word.PartOfSpeech);
         CloudButton.IsEnabled = !busy;
@@ -907,7 +923,8 @@ internal partial class MainWindow : Window
         int pending = id is null ? 0 :
             state.LocalConflicts.Count(item => item.Link.Microsoft == id || item.Link.Google == id) +
             state.UnassignedWords.Count(item => item.Microsoft == microsoft);
-        SharingSettingsButton.Content = pending > 0 ? $"同期設定 ({pending})" : "同期設定";
+        SharingSettingsButton.Content = pending > 0 ? $"PC内同期の設定 ({pending})" : "PC内同期の設定";
+        SyncSameNameButton.Visibility = synced ? Visibility.Collapsed : Visibility.Visible;
         SearchInput.IsEnabled = selected is not null;
         ReadingInput.IsEnabled = canEdit;
         SurfaceInput.IsEnabled = canEdit;

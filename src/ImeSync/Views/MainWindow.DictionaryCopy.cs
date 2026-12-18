@@ -21,7 +21,7 @@ internal partial class MainWindow
             ShowDictionaryDialog(window);
             if (window.Result is null) return null;
             await RenderStateAsync(window.Result);
-            return "コピーが完了しました";
+            return window.Moved ? "単語を移動しました" : "コピーが完了しました";
         });
     }
 }

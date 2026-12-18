@@ -99,7 +99,7 @@
                                 Click="Cloud_Click" Margin="0,0,5,0" />
                         <Button x:Name="ReloadButton" Content="再読込" ToolTip="辞書を再読込"
                                 AutomationProperties.AutomationId="ReloadDictionaries" Click="Reload_Click" Margin="0,0,5,0" />
-                        <Button x:Name="SyncButton" Content="今すぐ同期" Style="{StaticResource PrimaryButton}"
+                        <Button x:Name="SyncButton" Content="今すぐ同期"
                                 AutomationProperties.AutomationId="SyncNow" Click="Sync_Click" />
                     </StackPanel>
                     <TabControl x:Name="ImeTabs" SelectedIndex="0" SelectionChanged="ImeTabs_SelectionChanged"
@@ -162,7 +162,7 @@
                                                 </StackPanel.Style>
                                                 <TextBlock Text="&#xE71B;" FontFamily="Segoe MDL2 Assets" FontSize="13"
                                                            Foreground="{StaticResource Accent}" VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding ShareLabel}" Foreground="{StaticResource Accent}"
+                                                <TextBlock Text="{Binding ShareLabel}" Foreground="{StaticResource Accent}" TextTrimming="CharacterEllipsis"
                                                            FontSize="13" Margin="4,0,0,0" VerticalAlignment="Center" />
                                             </StackPanel>
                                         </DockPanel>
@@ -182,7 +182,7 @@
                                     </Grid.ColumnDefinitions>
                                     <Button x:Name="AddDictionaryButton" Content="＋ 辞書を追加" Padding="5,4" Margin="0,0,3,0"
                                             AutomationProperties.AutomationId="AddDictionary" Click="AddDictionary_Click" />
-                                    <Button x:Name="SharingSettingsButton" Grid.Column="1" Content="同期設定" Padding="5,4" Margin="3,0,0,0"
+                                    <Button x:Name="SharingSettingsButton" Grid.Column="1" Content="PC内同期の設定" Padding="5,4" Margin="3,0,0,0"
                                             AutomationProperties.AutomationId="ToggleLocalSharingSettings" Click="ToggleSharingSettings_Click" />
                                 </Grid>
                                 <UniformGrid Rows="1" Margin="0,0,0,4">
@@ -215,6 +215,10 @@
                                     AutomationProperties.AutomationId="DictionaryActions" Click="DictionaryActions_Click">
                                 <Button.ContextMenu>
                                     <ContextMenu Placement="Bottom">
+                                        <MenuItem Header="全辞書を検索" Click="SearchAll_Click" />
+                                        <MenuItem x:Name="BulkPartMenuItem" Header="選択した単語の品詞を変更" Click="BulkPart_Click" />
+                                        <MenuItem x:Name="UndoWordMenuItem" Header="直前の単語操作を取り消す" Click="UndoWord_Click" />
+                                        <Separator />
                                         <MenuItem x:Name="WordStatusMenuItem" Header="単語の同期状況" Click="WordSyncStatus_Click" />
                                         <Separator />
                                         <MenuItem x:Name="BackupMenuItem" Header="バックアップ・復元" Click="DictionaryBackup_Click" />
@@ -227,7 +231,7 @@
                             </Button>
                             <Button x:Name="CopyWordsButton" DockPanel.Dock="Right" Content="コピー" Margin="5,0,0,0"
                                     AutomationProperties.AutomationId="CopyDictionaryWords" Click="CopyWords_Click" />
-                            <Button x:Name="DeleteButton" DockPanel.Dock="Right" Content="削除" Margin="5,0,0,0"
+                            <Button x:Name="DeleteButton" DockPanel.Dock="Right" Content="単語を削除" Margin="5,0,0,0"
                                     AutomationProperties.AutomationId="DeleteWord" Click="Delete_Click" />
                             <Button x:Name="EditButton" DockPanel.Dock="Right" Content="編集" Margin="5,0,0,0"
                                     AutomationProperties.AutomationId="EditWord" Click="Edit_Click" />
@@ -313,6 +317,8 @@
 
         <Border Grid.Row="1" Background="White" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0">
             <DockPanel Margin="8,2" MinHeight="23">
+                <Button x:Name="RevealWordButton" Content="登録した単語を表示" DockPanel.Dock="Right" Margin="5,0,0,0"
+                        Visibility="Collapsed" Click="RevealWord_Click" />
                 <Button x:Name="StatusDetailsButton" Content="詳細" DockPanel.Dock="Right" Margin="5,0,0,0"
                           MinHeight="23" Padding="7,0" Click="StatusDetails_Click"
                         AutomationProperties.AutomationId="ShowStatusDetails" />

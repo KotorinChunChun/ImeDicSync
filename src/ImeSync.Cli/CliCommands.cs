@@ -122,6 +122,8 @@ internal sealed partial class CliCommands(LocalDictionaryService service, TextRe
         }
         if (args is ["copy", ..])
             return await CopyDictionaryWordsAsync(args[1..]);
+        if (args is ["move", ..])
+            return await CopyDictionaryWordsAsync(args[1..], move: true);
         if (args is ["copy-dic", ..])
         {
             var options = new CliArguments(args[1..], ["google", "confirm"], [IncludeExisting]);
@@ -179,6 +181,8 @@ internal sealed partial class CliCommands(LocalDictionaryService service, TextRe
         return command switch
         {
             "list" => await ListWordsAsync(remaining),
+            "search" => await SearchWordsAsync(remaining),
+            "batch" => await BatchWordsAsync(remaining),
             "add" => await ChangeWordAsync(remaining, command, ["comment", "variant"]),
             "edit" => await ChangeWordAsync(remaining, command, [MatchVariant, "reading", "surface", "pos", "comment", "variant"]),
             "delete" => await ChangeWordAsync(remaining, command, [MatchVariant]),
@@ -193,10 +197,9 @@ internal sealed partial class CliCommands(LocalDictionaryService service, TextRe
         var state = await service.RefreshAsync();
         var dictionary = FindDictionary(state, Dictionary(options[0]));
         string? search = options.Get("search");
+        var query = DictionarySearch.Normalize(search ?? "");
         var words = search is null ? dictionary.Words : dictionary.Words.Where(word =>
-            word.Reading.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-            word.Surface.Contains(search, StringComparison.OrdinalIgnoreCase) ||
-            word.Comment.Contains(search, StringComparison.OrdinalIgnoreCase)).ToArray();
+            DictionarySearch.Matches(word, "", query)).ToArray();
         return new
         {
             dictionary = Key(dictionary.Id), count = words.Count,
