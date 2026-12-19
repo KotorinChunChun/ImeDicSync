@@ -122,6 +122,7 @@ internal static class DictionaryCatalogChecks
         using var service = fixture.Open();
         var created = Complete(service.CreateSharedDictionaryAsync(ImeKind.Microsoft, "バックアップ試験"));
         var originalLink = created.Links.Single();
+        Complete(service.UpdateUserPreferencesAsync(15, 60, true, true, 1, QuickRegistrationShortcut.Disabled));
         var microsoft = originalLink.Microsoft;
         var google = originalLink.Google;
         var restoreWord = new DictionaryWord("はくろ", "復元試験白露", 100, "保存時");
@@ -133,11 +134,25 @@ internal static class DictionaryCatalogChecks
         string importPath = Path.Combine(fixture.Directory, "backup-test.txt");
         File.WriteAllText(importPath, "あきかぜ\t取込試験秋風\t名詞\n");
         Complete(service.ImportDictionaryAsync(ImeKind.Google, importPath, ImeKind.Microsoft, microsoft, null));
-        var import = Complete(service.ListDictionaryBackupsAsync(microsoft)).Single();
+        var savedBeforeCleanup = Complete(service.ListDictionaryBackupsAsync(microsoft));
+        var import = savedBeforeCleanup.Single(item => item.Reason == DictionaryBackupReason.Import);
+        Require(savedBeforeCleanup.Count(item => item.Reason == DictionaryBackupReason.WordEdit) == 2,
+            "世代上限を設定しても単語の編集だけでは既存バックアップを削除しません。");
+        var oldCleanup = Complete(service.PreviewDictionaryBackupCleanupAsync(1));
         Require(import.Reason == DictionaryBackupReason.Import && import.WordCount == 2, "取込前の2件が保存されませんでした。");
 
         Complete(service.EditAsync(microsoft, new WordChange(restoreWord, null)));
         Complete(service.EditAsync(microsoft, new WordChange(leaveDeleted, null)));
+        var beforeCleanup = Complete(service.ListDictionaryBackupsAsync(microsoft));
+        Require(savedBeforeCleanup.All(beforeCleanup.Contains), "編集によって既存世代が失われました。");
+        RequireInvalid(() => Complete(service.CleanupDictionaryBackupsAsync(1, oldCleanup.Fingerprint)));
+        var cleanup = Complete(service.PreviewDictionaryBackupCleanupAsync(1));
+        Require(cleanup.Candidates.Count == 3 && cleanup.Candidates.All(item =>
+            item.Reason == DictionaryBackupReason.WordEdit && item.Dictionary == microsoft), "整理対象が単語編集の世代に限られていません。");
+        Require(Complete(service.ListDictionaryBackupsAsync(microsoft)).Count == beforeCleanup.Count,
+            "確認画面を開いただけで世代を削除しました。");
+        Require(Complete(service.CleanupDictionaryBackupsAsync(1, cleanup.Fingerprint)) == 3 &&
+            Complete(service.ListDictionaryBackupsAsync(microsoft)).Contains(import), "整理後に取込前の世代を保持できません。");
         var preview = Complete(service.PreviewDictionaryRestoreAsync(import.Id, microsoft));
         Require(preview.Differences.Select(item => item.Saved).ToHashSet().SetEquals([restoreWord, leaveDeleted]),
             "直前の辞書と現在の差分が一致しませんでした。");
@@ -172,6 +187,11 @@ internal static class DictionaryCatalogChecks
         Require(deletion.WordCount == 3 && deleted.Dictionaries.All(item => item.Id != microsoft), "辞書削除前の3件が残りませんでした。");
         var target = Complete(service.CreateDictionaryAsync(ImeKind.Microsoft, "復元先試験", share: false))
             .Dictionaries.Single(item => item.Name == "復元先試験");
+        var finalCleanup = Complete(service.PreviewDictionaryBackupCleanupAsync(1));
+        Complete(service.CleanupDictionaryBackupsAsync(1, finalCleanup.Fingerprint));
+        var existing = Complete(service.ListDictionaryBackupsAsync());
+        Require(existing.Contains(import) && existing.Contains(deletion) && shareBackups.All(existing.Contains),
+            "一括取り込み・削除・同期先変更の世代が整理されました。");
         var deletedPreview = Complete(service.PreviewDictionaryRestoreAsync(deletion.Id, target.Id));
         var last = Complete(service.RestoreDictionaryBackupAsync(deletion.Id, target.Id, [deletedPreview.Differences.Single(item => item.Saved == restoreWord).Id]));
         Require(last.Restored == 1 && last.State.Dictionaries.Single(item => item.Id == target.Id).Words.SequenceEqual([restoreWord]) &&

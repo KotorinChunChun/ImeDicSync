@@ -47,7 +47,35 @@ internal sealed class UserSettingsWindow : Window
         Link(sync, "PC間同期の接続・認証・暗号化", "cloud");
 
         var backup = Tab("バックアップと保守");
-        var retention = Number(backup, "単語操作時に残すバックアップ世代数（0は無制限）", current.BackupGenerations);
+        var retention = Number(backup, "辞書ごとに残す単語編集の世代数（0は無制限）", current.BackupGenerations);
+        var cleanup = new Button { Content = "バックアップの整理対象を確認", Padding = new Thickness(8, 4, 8, 4),
+            HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 4, 0, 0) };
+        cleanup.Click += async (_, _) =>
+        {
+            if (!int.TryParse(retention.Text, out int keep))
+            {
+                status.Text = "世代数は整数を指定してください。";
+                return;
+            }
+            cleanup.IsEnabled = false;
+            try
+            {
+                var preview = await service.PreviewDictionaryBackupCleanupAsync(keep);
+                if (preview.Candidates.Count == 0)
+                {
+                    status.Text = "整理対象のバックアップはありません。";
+                    return;
+                }
+                if (ConfirmBackupCleanup(preview))
+                {
+                    int removed = await service.CleanupDictionaryBackupsAsync(keep, preview.Fingerprint);
+                    status.Text = $"単語編集のバックアップを{removed:N0}件整理しました。";
+                }
+            }
+            catch (Exception error) when (error is not OutOfMemoryException) { status.Text = error.Message; }
+            finally { cleanup.IsEnabled = true; }
+        };
+        backup.Children.Add(cleanup);
         Link(backup, "辞書のバックアップと復元", "backup");
         Link(backup, "同期設定の修復・初期化", "repair");
         Link(backup, "辞書の診断", "diagnostics");
@@ -112,5 +140,29 @@ internal sealed class UserSettingsWindow : Window
             button.Click += (_, _) => { Page = target; DialogResult = true; };
             panel.Children.Add(button);
         }
+    }
+
+    private bool ConfirmBackupCleanup(DictionaryBackupCleanupPreview preview)
+    {
+        var content = new DockPanel { Margin = new Thickness(14) };
+        var caption = new TextBlock { Text = $"次の単語編集バックアップ {preview.Candidates.Count:N0} 件を削除します。",
+            Margin = new Thickness(0, 0, 0, 8) };
+        DockPanel.SetDock(caption, Dock.Top);
+        content.Children.Add(caption);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 8, 0, 0) };
+        var cancel = new Button { Content = "キャンセル", IsCancel = true, Margin = new Thickness(0, 0, 6, 0) };
+        var confirm = new Button { Content = "表示した世代を削除" };
+        buttons.Children.Add(cancel);
+        buttons.Children.Add(confirm);
+        DockPanel.SetDock(buttons, Dock.Bottom);
+        content.Children.Add(buttons);
+        content.Children.Add(new ListBox { ItemsSource = preview.Candidates.Select(item =>
+            $"{(item.Dictionary.Ime == ImeKind.Google ? "Google日本語入力" : "Microsoft IME")}「{item.Name}」   {item.SavedAt.LocalDateTime:G}   {item.WordCount:N0}語   {item.Id}") });
+        var window = new Window { Owner = this, Title = AppInfo.WindowTitle("バックアップの整理"),
+            WindowStartupLocation = WindowStartupLocation.CenterOwner, ShowInTaskbar = false, Width = 760, Height = 400, Content = content };
+        confirm.Click += (_, _) => window.DialogResult = true;
+        window.Loaded += (_, _) => cancel.Focus();
+        return window.ShowDialog() == true;
     }
 }

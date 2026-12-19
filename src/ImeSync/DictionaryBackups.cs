@@ -12,6 +12,7 @@ internal sealed record DictionaryBackupDiff(string Id, DictionaryWord Saved, Dic
 internal sealed record DictionaryBackupPreview(DictionaryBackupSummary Generation, DictionaryId Target,
     IReadOnlyList<DictionaryBackupDiff> Differences);
 internal sealed record DictionaryBackupRestoreResult(int Restored, LocalDictionaryState State);
+internal sealed record DictionaryBackupCleanupPreview(IReadOnlyList<DictionaryBackupSummary> Candidates, string Fingerprint);
 
 internal sealed class DictionaryBackupStore(string stateDirectory)
 {
@@ -37,10 +38,28 @@ internal sealed class DictionaryBackupStore(string stateDirectory)
         AtomicFile.Write(path, stream => JsonSerializer.Serialize(stream, generation), overwrite: false);
     }
 
-    public void RetainNewest(DictionaryId dictionary, int count)
+    public DictionaryBackupCleanupPreview PreviewCleanup(int keepWordEdits)
     {
-        if (count == 0) return;
-        foreach (var item in List(dictionary).Skip(count)) File.Delete(FilePath(item.Id));
+        if (keepWordEdits is < 0 or > 1000)
+            throw new ArgumentOutOfRangeException(nameof(keepWordEdits), "世代数は0～1000で指定してください。");
+        DictionaryBackupSummary[] candidates = keepWordEdits == 0 ? [] :
+            ReadAll().Where(item => item.Summary.Reason == DictionaryBackupReason.WordEdit)
+                .GroupBy(item => (item.Summary.Dictionary, item.Identity))
+                .SelectMany(group => group.OrderByDescending(item => item.Summary.SavedAt)
+                    .ThenBy(item => item.Summary.Id).Skip(keepWordEdits))
+                .Select(item => item.Summary).OrderByDescending(item => item.SavedAt).ThenBy(item => item.Id).ToArray();
+        var fingerprint = Convert.ToHexStringLower(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
+            new { KeepWordEdits = keepWordEdits, Candidates = candidates })));
+        return new(candidates, fingerprint);
+    }
+
+    public int Cleanup(int keepWordEdits, string fingerprint)
+    {
+        var current = PreviewCleanup(keepWordEdits);
+        if (!string.Equals(current.Fingerprint, fingerprint, StringComparison.Ordinal))
+            throw new InvalidOperationException("バックアップの整理対象が変わりました。確認し直してください。");
+        foreach (var item in current.Candidates) File.Delete(FilePath(item.Id));
+        return current.Candidates.Count;
     }
 
     public void SavePendingDeletion(Guid operationId, IReadOnlyList<DictionaryUpdate> updates)
@@ -58,25 +77,24 @@ internal sealed class DictionaryBackupStore(string stateDirectory)
         AtomicFile.Write(path, stream => stream.Write(snapshot), overwrite: false);
     }
 
-    public IReadOnlyList<DictionaryBackupSummary> List(DictionaryId? dictionary)
+    public IReadOnlyList<DictionaryBackupSummary> List(DictionaryId? dictionary) =>
+        ReadAll().Select(item => item.Summary).Where(item => dictionary is null || item.Dictionary == dictionary)
+            .OrderByDescending(item => item.SavedAt).ThenBy(item => item.Id).ToArray();
+
+    private IEnumerable<Generation> ReadAll()
     {
         if (!Directory.Exists(directory))
         {
-            return [];
+            yield break;
         }
-        var summaries = new List<DictionaryBackupSummary>();
         foreach (var file in Directory.EnumerateFiles(directory, "*.json"))
         {
             if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(file), "N", out var id))
             {
-                var summary = Read(id).Summary;
-                if (dictionary is null || summary.Dictionary == dictionary)
-                {
-                    summaries.Add(summary);
-                }
+                yield return Read(id);
             }
         }
-        return summaries.OrderByDescending(summary => summary.SavedAt).ThenBy(summary => summary.Id).ToArray();
+
     }
 
     public Generation Read(Guid id)
@@ -113,6 +131,12 @@ internal sealed partial class LocalDictionaryService
 
     public Task<IReadOnlyList<DictionaryBackupSummary>> ListDictionaryBackupsAsync(DictionaryId? dictionary = null) =>
         Run(() => backups.List(dictionary));
+
+    public Task<DictionaryBackupCleanupPreview> PreviewDictionaryBackupCleanupAsync(int keepWordEdits) =>
+        Run(() => backups.PreviewCleanup(keepWordEdits));
+
+    public Task<int> CleanupDictionaryBackupsAsync(int keepWordEdits, string fingerprint) =>
+        Run(() => backups.Cleanup(keepWordEdits, fingerprint));
 
     public Task<DictionaryBackupPreview> PreviewDictionaryRestoreAsync(Guid generation, DictionaryId target) => Run(() =>
     {
@@ -231,15 +255,7 @@ internal sealed partial class LocalDictionaryService
         foreach (var model in models)
         {
             backups.Save(reason, model, operationId);
-            // Keep lifecycle snapshots during recovery of an interrupted dictionary operation.
-            if (reason == DictionaryBackupReason.WordEdit)
-            {
-                try { backups.RetainNewest(model.Id, preferences.Read().BackupGenerations); }
-                catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
-                {
-                    // Keep extra generations when retention cannot be verified.
-                }
-            }
+
         }
     }
 }

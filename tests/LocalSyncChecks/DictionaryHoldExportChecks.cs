@@ -85,6 +85,12 @@ internal static class DictionaryHoldExportChecks
             service.SetLinkAsync(google.Id("other"), microsoft.Id("other")).GetAwaiter().GetResult();
             Require(microsoft.Get("held").SequenceEqual([original with { PartOfSpeech = 100 }]), "試験辞書を共有できません。");
 
+            var beforeHold = service.SyncLocalAsync().GetAwaiter().GetResult();
+            var googleOther = google.Id("other");
+            var microsoftOther = microsoft.Id("other");
+            var previousConfirmation = beforeHold.LocalProgress[googleOther].CheckedAt;
+            Require(previousConfirmation is not null, "同期成功を記録していません。");
+
             google.Put("held", [], excluded: 1);
             var held = service.GetDictionaryHoldsAsync().GetAwaiter().GetResult();
             Require(held.Any(item => item.Dictionary == microsoftId && item.Issues.Any(issue => issue.Dictionary == googleId && issue.Code == "incomplete"))
@@ -100,6 +106,19 @@ internal static class DictionaryHoldExportChecks
                 "保留と関係のない同期対象や対象外辞書が意図しない状態になりました。");
 
             google.Remove("held");
+            google.FailedRead = "held";
+            var duringHold = service.SyncLocalAsync().GetAwaiter().GetResult();
+            Require(duringHold.Messages.Any(text => text.Contains("読み取れません")) &&
+                duringHold.LocalProgress[googleId].Status == "辞書の確認待ち" &&
+                duringHold.LocalProgress[googleOther] is { Status: "差分なし", CheckedAt: { } addedAt } &&
+                addedAt > previousConfirmation && duringHold.LocalProgress[microsoftOther].CheckedAt == addedAt,
+                "保留中の辞書と正常な同期ペアの表示・確認時刻を分離できません。");
+            microsoft.Put("other", []);
+            var afterDeletion = service.SyncLocalAsync().GetAwaiter().GetResult();
+            Require(google.Get("other").Count == 0 && microsoft.Get("held").Count == 1 &&
+                afterDeletion.LocalProgress[googleOther].Status == "差分なし" &&
+                afterDeletion.LocalProgress[googleOther].CheckedAt >= duringHold.LocalProgress[googleOther].CheckedAt,
+                "無関係な障害の間、別の同期対象への削除・同期確認を継続できません。");
             held = service.GetDictionaryHoldsAsync().GetAwaiter().GetResult();
             Require(held.Any(item => item.Dictionary == googleId && item.Issues.Any(issue => issue.Code == "unreadable")),
                 "読み取れない辞書を保留一覧に表示できません。");
@@ -107,10 +126,17 @@ internal static class DictionaryHoldExportChecks
             Require(microsoft.Get("held").Count == 1, "読み取れない辞書から削除が伝播しました。");
 
             var edited = original with { Surface = "試験銀飛魚" };
+            google.FailedRead = null;
             google.Put("held", [edited]);
             var resumed = service.RecheckDictionaryHoldAsync(microsoftId).GetAwaiter().GetResult().Hold;
             Require(!resumed.IsHeld && microsoft.Get("held").SequenceEqual([edited with { PartOfSpeech = 100 }]),
                 "純正ツール相当で保存された語を読み直して同期を再開できません。");
+
+            google.Put("held", [edited, new DictionaryWord("ひたいしょう", "変換対象外の試験語", 44)]);
+            var unsupported = service.SyncLocalAsync().GetAwaiter().GetResult();
+            Require(unsupported.LocalProgress[googleId].Status == "要確認" &&
+                unsupported.LocalProgress[googleOther].Status == "差分なし",
+                "他の同期ペアに変換できない語の警告が及びました。");
         }
         finally
         {
@@ -130,7 +156,7 @@ internal static class DictionaryHoldExportChecks
         throw new InvalidOperationException("安全条件に合わない保存またはプレビューを受け付けました。");
     }
 
-    private sealed class Fixture(ImeKind kind) : IDictionaryProvider
+    private sealed class Fixture(ImeKind kind) : IDictionarySnapshotProvider
     {
         private readonly Dictionary<string, ImeDictionary> dictionaries = new(StringComparer.Ordinal);
 
@@ -140,7 +166,10 @@ internal static class DictionaryHoldExportChecks
         public void Put(string name, IReadOnlyList<DictionaryWord> words, int excluded = 0) =>
             dictionaries[name] = new ImeDictionary(Id(name), name, words, "fixture-" + name) { ExcludedEntryCount = excluded };
         public void Remove(string name) => dictionaries.Remove(name);
+        public string? FailedRead { get; set; }
         public IReadOnlyList<ImeDictionary> Read() => dictionaries.Values.ToArray();
+        public DictionaryReadSnapshot ReadSnapshot() => new(Read(), FailedRead is { } id
+            ? [new(Id(id), id, "試験用の読み取りエラー")] : []);
         public IReadOnlyList<PartOfSpeech> GetPartsOfSpeech() => kind == ImeKind.Microsoft
             ? [new(100, "名詞")] : [new(1, "名詞"), new(44, "抑制単語")];
 

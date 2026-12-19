@@ -8,7 +8,7 @@ internal static class CloudReplica
     public static IReadOnlyDictionary<Guid, IReadOnlyList<CloudOperation>> Heads(CloudLane lane) =>
         CloudMerge.Heads(lane.Inbox.Concat(lane.Outbox).SelectMany(batch => batch.Operations));
 
-    public static CloudLane Observe(CloudLane lane, ImeDictionary dictionary)
+    public static CloudLane Observe(CloudLane lane, ImeDictionary dictionary, Action<WordChange>? recordChange = null)
     {
         var actual = Index(dictionary);
         var seen = lane.Seen.ToDictionary(item => item.WordId);
@@ -47,7 +47,7 @@ internal static class CloudReplica
                 {
                     continue;
                 }
-                Record(item.WordId, item.Parents, after);
+                Record(item.WordId, item.Parents, before, after);
             }
         }
 
@@ -65,7 +65,7 @@ internal static class CloudReplica
                 wordId = Guid.NewGuid();
                 prior = null;
             }
-            Record(wordId, prior?.Parents ?? [], word);
+            Record(wordId, prior?.Parents ?? [], prior?.Native, word);
         }
 
         var current = lane with
@@ -76,11 +76,12 @@ internal static class CloudReplica
         };
         return Append(current, operations);
 
-        void Record(Guid wordId, Guid[] parents, DictionaryWord? after)
+        void Record(Guid wordId, Guid[] parents, DictionaryWord? before, DictionaryWord? after)
         {
             var operationId = Guid.NewGuid();
             operations.Add(new CloudOperation(operationId, wordId, parents, after is null ? null : ToCloud(after, dictionary.Id.Ime)));
             seen[wordId] = new CloudSeen(wordId, after, [operationId]);
+            recordChange?.Invoke(new(before, after));
         }
     }
 

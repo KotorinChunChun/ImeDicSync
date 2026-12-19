@@ -6,7 +6,8 @@
 - `words batch <辞書ID> <単語ID,...> --delete` または `--pos <品詞>` で一括変更を確認し、表示された確認値を `--confirm` で指定します。
 - `dictionaries move <元辞書ID> <先辞書ID>` はコピー先での保存を読み戻してから元の語を削除します。
 - `sync include-held <辞書ID> <相手辞書ID>` は開始時に除外した既存語の同期を確認します。確定時は `--confirm` を指定します。
-- `cloud pause` でPC間同期を一時停止します。`cloud resume` は停止中の変更を送らずに再開します。`--include-changes` で差分を確認し、表示された値を `--confirm` で指定すると停止中の変更も同期します。
+- `cloud pause` でPC間同期を一時停止します。`cloud resume` は停止中の変更を送らずに再開します。`--include-changes` では、停止中の送信予定（`sending`）、このPCに残る差分（`keptLocally`）、停止前の送信待ち（`queuedBeforePause`）を確認できます。表示された確認値を `--confirm` で指定すると、停止中の送信予定も同期します。
+- `backups cleanup <残す単語編集の世代数>` は辞書ごとの整理候補を表示します。表示された確認値を `--confirm` で指定すると、確認した単語編集の世代を整理します。一括取り込み、辞書削除、同期先変更、コピー前の世代は保持します。
 - `cloud device-id` でこのPCの同期用識別子を確認します。`cloud device-name <PC識別子> --name <表示名>` はローカル表示名を設定します。`--name` を省くと表示名を解除します。
 - `preferences show` と `preferences set` で一般設定を操作できます。指定できる設定は `help` を参照してください。起動中のGUIには次回起動時に反映されます。
 

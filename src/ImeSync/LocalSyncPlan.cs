@@ -21,6 +21,7 @@ internal sealed class LocalSyncPlan
     private readonly List<UnassignedLocalWord> unassigned = [];
     private readonly Dictionary<DictionaryId, PairMatcher> matches;
     private readonly Dictionary<string, int> notices = [];
+    private readonly HashSet<DictionaryLink> linksWithNotices = [];
     private readonly List<RetainedWord> retained;
     private readonly HashSet<(DictionaryId, WordKey)> heldMicrosoft;
     private readonly List<LinkState> next = [];
@@ -57,7 +58,7 @@ internal sealed class LocalSyncPlan
                 var microsoftMatch = matches[link.Link.Microsoft].Find(pair.Microsoft);
                 if (googleMatch.Ambiguous || microsoftMatch.Ambiguous)
                 {
-                    Notice("変更前の語に対応する登録先を特定できないため保留");
+                    Notice("変更前の語に対応する登録先を特定できないため保留", link.Link);
                     pairs.Add(pair);
                     continue;
                 }
@@ -86,11 +87,11 @@ internal sealed class LocalSyncPlan
                     }
                     if (AnotherGoogleOwnerRemoved(profile.Links, link.Link.Google, msId))
                     {
-                        Ensure(microsoft, pair.Microsoft);
+                        Ensure(link.Link, microsoft, pair.Microsoft);
                     }
                     else
                     {
-                        Notice("Microsoftで削除された同期対象の語は、削除するGoogle辞書を選んでください");
+                        Notice("Microsoftで削除された同期対象の語は、削除するGoogle辞書を選んでください", link.Link);
                     }
                     pairs.Add(pair);
                     continue;
@@ -104,7 +105,7 @@ internal sealed class LocalSyncPlan
                         pairs.Add(new WordPair(g, m));
                         continue;
                     }
-                    if (!shared && !googleChanged && TryProject(m, ImeKind.Google, out var updatedGoogle))
+                    if (!shared && !googleChanged && TryProject(link.Link, m, ImeKind.Google, out var updatedGoogle))
                     {
                         var desired = PreserveReadingWhenUnchanged(updatedGoogle, m, pair.Microsoft, g);
                         if (CanReplace(google, g, desired))
@@ -115,7 +116,7 @@ internal sealed class LocalSyncPlan
                         }
                     }
                     if (!shared && !microsoftChanged && !IsProtected(microsoft, msId.Item2) &&
-                        TryProject(g, ImeKind.Microsoft, out var updatedMicrosoft))
+                        TryProject(link.Link, g, ImeKind.Microsoft, out var updatedMicrosoft))
                     {
                         var desired = PreserveReadingWhenUnchanged(updatedMicrosoft, g, pair.Google, m);
                         if (CanReplace(microsoft, m, desired))
@@ -127,7 +128,7 @@ internal sealed class LocalSyncPlan
                     }
                 }
 
-                Notice("同じ単語の変更が重なり、選択するまで保留");
+                Notice("同じ単語の変更が重なり、選択するまで保留", link.Link);
                 var id = DecisionId(new { link.Link, link.GoogleIdentity, link.MicrosoftIdentity, original = pair, google = g, microsoft = m });
                 conflicts.Add(new LocalWordConflict(id, link.Link, pair, g, m));
                 pairs.Add(pair);
@@ -137,7 +138,7 @@ internal sealed class LocalSyncPlan
             knownGoogle.UnionWith(matches[link.Link.Google].Reserved);
             foreach (var word in google.UniqueWords(knownGoogle))
             {
-                if (TryProject(word, ImeKind.Microsoft, out var transfer) && Ensure(microsoft, transfer))
+                if (TryProject(link.Link, word, ImeKind.Microsoft, out var transfer) && Ensure(link.Link, microsoft, transfer))
                 {
                     pairs.Add(new WordPair(word, transfer));
                 }
@@ -184,8 +185,8 @@ internal sealed class LocalSyncPlan
                     continue;
                 }
 
-                if (TryProject(word, ImeKind.Google, out var transfer) &&
-                    Ensure(this.dictionaries[destination], transfer))
+                if (TryProject(link.Link, word, ImeKind.Google, out var transfer) &&
+                    Ensure(link.Link, this.dictionaries[destination], transfer))
                 {
                     var updated = link with { Pairs = [.. link.Pairs, new WordPair(transfer, word)] };
                     next[next.IndexOf(link)] = updated;
@@ -223,6 +224,7 @@ internal sealed class LocalSyncPlan
 
     public PendingSync Batch { get; }
     public IReadOnlyList<string> Messages { get; }
+    public IReadOnlySet<DictionaryLink> LinksWithNotices => linksWithNotices;
     public LinkPreview Preview { get; }
     public IReadOnlyList<LocalWordConflict> Conflicts => conflicts;
     public IReadOnlyList<UnassignedLocalWord> UnassignedWords => unassigned;
@@ -290,12 +292,12 @@ internal sealed class LocalSyncPlan
 
         if (report)
         {
-            Notice("辞書を読み取れないか、別の辞書に切り替わったため同期を保留");
+            Notice("辞書を読み取れないか、別の辞書に切り替わったため同期を保留", link.Link);
         }
         return false;
     }
 
-    private bool Ensure(WordIndex dictionary, DictionaryWord desired)
+    private bool Ensure(DictionaryLink link, WordIndex dictionary, DictionaryWord desired)
     {
         var key = WordKey.Of(desired);
         if (changes.TryGetValue((dictionary.Model.Id, key), out var pending))
@@ -304,7 +306,7 @@ internal sealed class LocalSyncPlan
             {
                 return true;
             }
-            Notice("同じ単語に異なる変更があり、変更を保留");
+            Notice("同じ単語に異なる変更があり、変更を保留", link);
             return false;
         }
         if (pendingAfter.TryGetValue((dictionary.Model.Id, key), out var projected))
@@ -313,12 +315,12 @@ internal sealed class LocalSyncPlan
             {
                 return true;
             }
-            Notice("同じ単語に異なる変更があり、変更を保留");
+            Notice("同じ単語に異なる変更があり、変更を保留", link);
             return false;
         }
         if (!dictionary.TryFind(key, out var current) || (current is not null && current != desired))
         {
-            Notice("同じ単語のコメントまたは属性が異なるため、変更を保留");
+            Notice("同じ単語のコメントまたは属性が異なるため、変更を保留", link);
             return false;
         }
         if (current is null)
@@ -363,13 +365,13 @@ internal sealed class LocalSyncPlan
         }
     }
 
-    private bool TryProject(DictionaryWord word, ImeKind target, out DictionaryWord transfer)
+    private bool TryProject(DictionaryLink link, DictionaryWord word, ImeKind target, out DictionaryWord transfer)
     {
         if (TryConvert(word, target, out transfer))
         {
             return true;
         }
-        Notice("異なるIMEで扱える品詞、文字数、属性の範囲外");
+        Notice("異なるIMEで扱える品詞、文字数、属性の範囲外", link);
         return false;
     }
 
@@ -401,7 +403,11 @@ internal sealed class LocalSyncPlan
             retained.Any(item => item.PreviousLink.Microsoft == dictionary.Model.Id &&
             item.MicrosoftIdentity == dictionary.Model.Identity && item.Key == key);
 
-    private void Notice(string description) => notices[description] = notices.GetValueOrDefault(description) + 1;
+    private void Notice(string description, DictionaryLink? link = null)
+    {
+        notices[description] = notices.GetValueOrDefault(description) + 1;
+        if (link is not null) linksWithNotices.Add(link);
+    }
 
     private static int CountAdds(DictionaryUpdate update) => update.Changes.Count(change => change.Before is null);
 

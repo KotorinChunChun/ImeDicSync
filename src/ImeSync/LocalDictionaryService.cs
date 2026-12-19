@@ -606,7 +606,7 @@ internal sealed partial class LocalDictionaryService : IDisposable
         return profile;
     }
 
-    private readonly Dictionary<DictionaryId, DateTimeOffset> localSyncConfirmed = new();
+
 
     private LocalDictionaryState Synchronize(SyncProfile profile)
     {
@@ -629,6 +629,7 @@ internal sealed partial class LocalDictionaryService : IDisposable
         var messages = new List<string>(view.Messages);
         RecordObservation(view, messages);
         var observedView = view;
+        bool unscopedSyncFailure = false;
         if (profile.Pending is not null || profile.Links.Count > 0 || profile.Retained.Count > 0)
         {
             try
@@ -686,6 +687,7 @@ internal sealed partial class LocalDictionaryService : IDisposable
             catch (Exception error) when (error is not OutOfMemoryException)
             {
                 messages.Add($"同期保留　{error.Message}");
+                unscopedSyncFailure = profile.Pending is null;
                 view = ReadDictionaries();
             }
         }
@@ -715,13 +717,7 @@ internal sealed partial class LocalDictionaryService : IDisposable
         }
         if (!ReferenceEquals(observedView, view)) RecordObservation(view, messages);
         view.Messages.AddRange(messages);
-        var snapshot = ToState(view, profile);
-        if (snapshot.Messages.Count > 0) return snapshot;
-        var now = DateTimeOffset.UtcNow;
-        foreach (var (id, progress) in snapshot.LocalProgress)
-            if (progress.Status == "差分なし") localSyncConfirmed[id] = now;
-        return snapshot with { LocalProgress = snapshot.LocalProgress.ToDictionary(entry => entry.Key,
-            entry => entry.Value with { CheckedAt = localSyncConfirmed.TryGetValue(entry.Key, out var at) ? at : null }) };
+        return ToState(view, profile, confirmLocal: true, unscopedSyncFailure: unscopedSyncFailure);
     }
 
     private SyncProfile ApplyPending(SyncProfile profile, PendingSync pending, DictionaryView view)
@@ -898,7 +894,8 @@ internal sealed partial class LocalDictionaryService : IDisposable
         return view with { ReadCompletedAt = DateTimeOffset.UtcNow };
     }
 
-    private LocalDictionaryState ToState(DictionaryView view, SyncProfile profile)
+    private LocalDictionaryState ToState(DictionaryView view, SyncProfile profile, bool confirmLocal = false,
+        bool unscopedSyncFailure = false)
     {
         var available = view.Dictionaries.Where(dictionary => dictionary.ExcludedEntryCount == 0)
             .Select(dictionary => (dictionary.Id, dictionary.Identity)).ToHashSet();
@@ -929,21 +926,7 @@ internal sealed partial class LocalDictionaryService : IDisposable
                 view.Messages.Add($"PC内同期の保留を確認できませんでした　{error.Message}");
             }
         }
-        var localProgress = profile.Links.SelectMany(item => new[] { item.Link.Google, item.Link.Microsoft }).Distinct()
-            .ToDictionary(id => id, id =>
-            {
-                var links = profile.Links.Where(link => link.Link.Google == id || link.Link.Microsoft == id).ToArray();
-                bool blocked = links.Any(link => !available.Contains((link.Link.Google, link.GoogleIdentity)) ||
-                                                !available.Contains((link.Link.Microsoft, link.MicrosoftIdentity)));
-                var targets = links.SelectMany(link => new[] { link.Link.Google, link.Link.Microsoft }).ToHashSet();
-                int pending = (profile.Pending?.Updates ?? []).Where(update => targets.Contains(update.Id)).Sum(update => update.Changes.Count);
-                int conflicts = decisions?.Conflicts.Count(item => links.Any(link => link.Link == item.Link)) ?? 0;
-                int routing = decisions?.UnassignedWords.Count(item => targets.Contains(item.Microsoft)) ?? 0;
-                bool changes = decisions?.Batch.Updates.Any(update => targets.Contains(update.Id)) == true;
-                string status = blocked ? "辞書の確認待ち" : conflicts > 0 ? "競合" : routing > 0 ? "送付先待ち" :
-                    pending > 0 || changes ? "反映待ち" : decisions is null || view.Messages.Count > 0 ? "要確認" : "差分なし";
-                return new DictionarySyncProgress(status, localSyncConfirmed.TryGetValue(id, out var at) ? at : null, pending, conflicts, routing);
-            });
+        var localProgress = ReadLocalSyncProgress(view, profile, available, decisions, confirmLocal, unscopedSyncFailure);
         var warnings = view.Dictionaries.Where(dictionary => dictionary.ExcludedEntryCount > 0)
             .Select(dictionary => $"Google日本語入力　「{dictionary.Name}」は、よみまたは表記が空の項目{dictionary.ExcludedEntryCount}件を保存したまま、編集と同期を保留しています。");
         return new LocalDictionaryState(view.Dictionaries, profile.Links.Select(item => item.Link).ToArray(),

@@ -103,6 +103,7 @@ internal static class Program
         dictionaries delete <辞書ID> [--only] [--confirm <確認値>]
         dictionaries hold [<辞書ID> [--open-tool <microsoft|google|辞書ID> | --recheck]]
         dictionaries export <辞書ID> <microsoft|google> <出力先.txt> [--confirm <確認値>]
+        backups cleanup <残す単語編集の世代数> [--confirm <確認値>]
         backups list [<辞書ID>]
         backups diff <世代ID> <復元先辞書ID>
         backups restore <世代ID> <復元先辞書ID> <差分ID> [<差分ID> ...]

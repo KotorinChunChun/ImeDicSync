@@ -8,7 +8,7 @@ internal static class Program
     private static readonly DictionaryWord GoogleWord = new("かすみ", "霞墨試験", 1);
     private static readonly DictionaryWord MicrosoftWord = GoogleWord with { PartOfSpeech = 100 };
 
-    private static int Main()
+    private static int Main(string[] args)
     {
         (string Name, Action Check)[] cases =
         [
@@ -54,6 +54,10 @@ internal static class Program
             ("アンインストールで設定・資格情報・自動起動だけを消し、管理辞書が残る場合は拒否", UninstallChecks.RemovesOnlyAppLeftovers),
             ("Google辞書の読み取り診断と情報の非公開", GoogleDiagnosticsChecks.DiagnoseSyntheticDatabases)
         ];
+        if (args is ["--review-fixes"])
+            cases = cases.Where(item => item.Check == DictionaryHoldExportChecks.RunHold ||
+                item.Check == DictionaryCatalogChecks.BackupAndRestoreSelectedWords).ToArray();
+        else if (args.Length > 0) throw new ArgumentException("Unknown test filter.");
         int failures = 0;
         foreach (var (name, check) in cases)
         {

@@ -15,7 +15,7 @@ internal static class Program
     private static readonly DictionaryWord Retry = new("ゆき", "再送試験", 1);
     private static readonly DictionaryWord Drive = new("はる", "接続切替試験", 1);
 
-    public static async Task<int> Main()
+    public static async Task<int> Main(string[] args)
     {
         string? repository = Environment.GetEnvironmentVariable("IMESYNC_TEST_GITHUB_REPO");
         string? branch = Environment.GetEnvironmentVariable("IMESYNC_TEST_GITHUB_BRANCH");
@@ -25,6 +25,13 @@ internal static class Program
         int result = 0;
         try
         {
+            if (args is ["--pause-only"])
+            {
+                temporary = Directory.CreateTempSubdirectory("imedicsync-pause-checks-");
+                await CheckPause(temporary);
+                return 0;
+            }
+            if (args.Length > 0) throw new ArgumentException("Unknown test filter.");
             if (new[] { repository, branch, token }.Any(value => !string.IsNullOrWhiteSpace(value)) &&
                 new[] { repository, branch, token }.Any(string.IsNullOrWhiteSpace))
             {
@@ -75,6 +82,11 @@ internal static class Program
             await pc.Service.SetCloudBindingAsync(pc.Primary.Id, "停止試験", true);
         }
 
+        await a.Add(a.Primary, Concurrent);
+        await a.Sync();
+        await b.Sync();
+        Require(await b.Contains(b.Primary, Concurrent), "送信対象の既存語を準備できません。");
+        await a.Add(a.Primary, Other);
         var state = await a.Service.PauseCloudAsync();
         Require(state.Active is null && state.Paused is not null, "一時停止を未接続と区別");
         await a.Add(a.Primary, FromA);
@@ -82,25 +94,57 @@ internal static class Program
         await b.Sync();
         Require(!await b.Contains(b.Primary, FromA), "停止中に送信しない");
         var preview = await a.Service.PreviewResumeCloudAsync();
-        Require(preview.CanInclude && preview.Dictionaries.Single().Added == 1, "停止中の追加をプレビュー");
+        Require(preview.CanInclude && preview.Dictionaries.Single() is { Added: 1, QueuedBeforePause: 1 } first &&
+            first.Sending == new CloudDeltaCount(1, 0, 0) && first.KeptLocally == new CloudDeltaCount(0, 0, 0),
+            "停止前の送信待ちと停止中の追加を区別");
         await a.Service.ResumeCloudAsync(false);
         await a.Sync();
         await b.Sync();
-        Require(!await b.Contains(b.Primary, FromA), "既定の再開では停止中の語を送らない");
+        Require(!await b.Contains(b.Primary, FromA) && await b.Contains(b.Primary, Other),
+            "既定の再開では停止前の送信待ちだけを送信");
 
         await a.Service.PauseCloudAsync();
         await a.Add(a.Primary, FromB);
         preview = await a.Service.PreviewResumeCloudAsync();
+        var excluded = FromA with { Comment = "PC内専用の変更" };
+        await a.Edit(a.Primary, FromA, excluded);
+        var tracked = Concurrent with { Comment = "送信する変更" };
+        await a.Edit(a.Primary, Concurrent, tracked);
+        try
+        {
+            await a.Service.ResumeCloudAsync(true, preview.Fingerprint);
+            throw new Exception("古い再開確認を受理しました。");
+        }
+        catch (InvalidOperationException) { }
+        preview = await a.Service.PreviewResumeCloudAsync();
+        Require(preview.Dictionaries.Single() is { Changed: 2, QueuedBeforePause: 0 } mixed &&
+            mixed.Sending == new CloudDeltaCount(1, 1, 0) && mixed.KeptLocally == new CloudDeltaCount(0, 1, 0),
+            "送信予定の変更と送信対象外の既存語の変更を分離");
         await a.Service.ResumeCloudAsync(true, preview.Fingerprint);
         await a.Sync();
         await b.Sync();
-        Require(await b.Contains(b.Primary, FromB) && !await b.Contains(b.Primary, FromA), "明示した再開の変更だけを送る");
+        Require(await b.Contains(b.Primary, FromB) && !await b.Contains(b.Primary, FromA, exact: false) &&
+            await b.Contains(b.Primary, tracked) && await a.Contains(a.Primary, excluded),
+            "確認した変更だけを送り、対象外の既存語とその編集を手元に保持");
+
+        await a.Service.PauseCloudAsync();
+        await a.Remove(a.Primary, tracked);
+        await a.Remove(a.Primary, excluded);
+        preview = await a.Service.PreviewResumeCloudAsync();
+        Require(preview.Dictionaries.Single() is { Removed: 2 } deleted &&
+            deleted.Sending == new CloudDeltaCount(0, 0, 1) && deleted.KeptLocally == new CloudDeltaCount(0, 0, 1),
+            "送信される削除と手元の辞書だけからの削除を分離");
+        await a.Service.ResumeCloudAsync(true, preview.Fingerprint);
+        await a.Sync();
+        await b.Sync();
+        Require(!await b.Contains(b.Primary, tracked, exact: false) && await b.Contains(b.Primary, FromB),
+            "相手PCへ送った削除と無関係な語の保持");
 
         var pcId = await b.Service.GetCurrentDeviceIdAsync();
         await a.Service.SetDeviceAliasAsync(pcId, "合成試験PC");
         var word = await a.Service.GetWordSyncStatusAsync(a.Primary.Id, FromB);
         Require(word.Stages.Any(stage => stage.DeviceId == pcId && stage.DeviceAlias == "合成試験PC"), "確認済み端末にローカル表示名を付ける");
-        Console.WriteLine("成功　一時停止、送信しない再開、明示的な送信、端末の表示名");
+        Console.WriteLine("成功　一時停止、再開プレビューの送信予定・このPCに保持・停止前の送信待ち、古い確認の拒否、端末の表示名");
     }
 
     private static void TestGitHubAppConnection(DirectoryInfo directory)

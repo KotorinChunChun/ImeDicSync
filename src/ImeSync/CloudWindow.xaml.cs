@@ -105,14 +105,17 @@ internal partial class CloudWindow : Window
             if (connection.Id == state.Paused?.Id)
             {
                 var preview = await service.PreviewResumeCloudAsync();
-                var lines = preview.Dictionaries.Select(item => item.CanInclude
-                    ? $"「{item.Name}」　追加 {item.Added:N0}、編集 {item.Changed:N0}、削除 {item.Removed:N0}"
-                    : $"「{item.Name}」　辞書の状態を確認できません");
+                static string Counts(CloudDeltaCount count) => $"追加 {count.Added:N0}、編集 {count.Changed:N0}、削除 {count.Removed:N0}";
+                var lines = preview.Dictionaries.Select(item =>
+                    $"「{item.Name}」　停止前の送信待ち {item.QueuedBeforePause:N0}件" +
+                    (item.CanInclude ? $"{Environment.NewLine}　送信予定　{Counts(item.Sending)}" +
+                        $"{Environment.NewLine}　このPCに保持　{Counts(item.KeptLocally)}" :
+                        $"{Environment.NewLine}　停止中の差分を確認できません"));
                 var summary = $"{ConnectionLabel(connection)}で再開します。{Environment.NewLine}" +
                     string.Join(Environment.NewLine, lines) + Environment.NewLine + "停止中の変更の扱いを選んでください。";
                 var choice = preview.CanInclude
-                    ? ChoiceWindow.Select(this, "PC間同期を再開", summary, "変更を送らず再開", "変更も同期して再開")
-                    : ChoiceWindow.Select(this, "PC間同期を再開", summary, "変更を送らず再開");
+                    ? ChoiceWindow.Select(this, "PC間同期を再開", summary, "停止中の変更を送らず再開", "送信予定の変更も同期して再開")
+                    : ChoiceWindow.Select(this, "PC間同期を再開", summary, "停止中の変更を送らず再開");
                 if (choice is null) return null;
                 RenderState(await service.ResumeCloudAsync(choice == 1, preview.Fingerprint), useActiveConnection: true);
                 return "PC間同期を再開しました";

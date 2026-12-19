@@ -14,7 +14,12 @@ internal static class ChoiceWindow
             SizeToContent = SizeToContent.Height, Width = 510, ResizeMode = ResizeMode.NoResize, ShowInTaskbar = false
         };
         var body = new StackPanel { Margin = new Thickness(16) };
-        body.Children.Add(new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap });
+        body.Children.Add(new ScrollViewer
+        {
+            MaxHeight = Math.Clamp(owner.ActualHeight - 130, 160, 350),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            Content = new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap }
+        });
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
         foreach (var (label, index) in choices.Select((label, index) => (label, index)))
         {
