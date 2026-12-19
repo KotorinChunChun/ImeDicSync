@@ -71,7 +71,7 @@ foreach ($file in ($files -split "`0" | Where-Object { $_ })) {
     Test-Text $file ([System.Text.Encoding]::UTF8.GetString($bytes))
 }
 
-$range = if ($AllCommits) { @('HEAD') } else { @('-1', 'HEAD') }
+[string[]]$range = if ($AllCommits) { @('HEAD') } else { @('-1', 'HEAD') }
 $log = & git @git log --format='%H%n%an <%ae>%n%cn <%ce>%n%B%n--end--' @range
 if ($LASTEXITCODE -ne 0) { throw 'git log に失敗しました。' }
 $commit = ''
