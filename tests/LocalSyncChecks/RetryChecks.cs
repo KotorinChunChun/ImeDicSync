@@ -30,8 +30,7 @@ internal static class RetryChecks
         }
         finally
         {
-            File.Delete(Path.Combine(directory.FullName, "local-sync.sqlite3"));
-            directory.Delete();
+            directory.Delete(recursive: true);
         }
     }
 
@@ -67,8 +66,7 @@ internal static class RetryChecks
         }
         finally
         {
-            File.Delete(Path.Combine(directory.FullName, "local-sync.sqlite3"));
-            directory.Delete();
+            directory.Delete(recursive: true);
         }
     }
 
@@ -122,8 +120,7 @@ internal static class RetryChecks
             }
             finally
             {
-                File.Delete(Path.Combine(directory.FullName, "local-sync.sqlite3"));
-                directory.Delete();
+                directory.Delete(recursive: true);
             }
         }
     }
@@ -167,8 +164,7 @@ internal static class RetryChecks
             }
             finally
             {
-                File.Delete(Path.Combine(directory.FullName, "local-sync.sqlite3"));
-                directory.Delete();
+                directory.Delete(recursive: true);
             }
         }
     }

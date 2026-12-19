@@ -168,7 +168,10 @@ internal static class DictionaryLifecycleChecks
             result.Dictionaries.Single(item => item.Id == originalMicrosoft).Words.SequenceEqual([protectedWord]) &&
             result.Dictionaries.Single(item => item.Id == originalGoogle).Words.Count == 0 && store.Read().Pending is null,
             "確認済みの対象とその保留だけを削除できませんでした。");
-        var backup = service.ListDictionaryBackupsAsync(target.Id).GetAwaiter().GetResult().Single();
+        var backups = service.ListDictionaryBackupsAsync(target.Id).GetAwaiter().GetResult();
+        var backup = backups.Single(item => item.Reason == DictionaryBackupReason.Deletion);
+        Require(backups.Any(item => item.Reason == DictionaryBackupReason.WordEdit),
+            "既存の単語編集バックアップが辞書削除後も保持される必要があります。");
         var restore = service.PreviewDictionaryRestoreAsync(backup.Id, originalMicrosoft).GetAwaiter().GetResult();
         Require(backup.Reason == DictionaryBackupReason.Deletion && backup.WordCount == 2 &&
             restore.Differences.All(item => item.BlockedReason is null) &&

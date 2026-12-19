@@ -187,8 +187,7 @@ internal static class LocalDecisionChecks
         }
         finally
         {
-            File.Delete(Path.Combine(directory.FullName, "local-sync.sqlite3"));
-            directory.Delete();
+            directory.Delete(recursive: true);
         }
     }
 
