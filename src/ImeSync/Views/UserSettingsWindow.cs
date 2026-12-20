@@ -25,16 +25,29 @@ internal sealed class UserSettingsWindow : Window
         grid.Children.Add(tabs); Content = grid;
 
         var general = Tab("一般");
-        var boot = Check(general, "Windowsサインイン時に起動", false);
-        bool startupAvailable = true;
-        bool wasEnabled = false;
-        try
+        var startupRow = new StackPanel { Orientation = Orientation.Horizontal };
+        general.Children.Add(startupRow);
+        var boot = Check(startupRow, "Windowsサインイン時に起動", false);
+        var apply = new Button { Content = "適用", Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(10, 0, 0, 8) };
+        startupRow.Children.Add(apply);
+        void RefreshStartup()
         {
-            var registered = startup.GetStatus();
-            wasEnabled = registered.Enabled && registered.MatchesCurrentInstallation;
-            boot.IsChecked = wasEnabled;
+            try
+            {
+                var current = startup.GetStatus();
+                boot.IsChecked = current.Enabled && current.MatchesCurrentInstallation;
+                boot.IsEnabled = apply.IsEnabled = current.CanChange;
+                startupRow.ToolTip = current.Detail;
+            }
+            catch (Exception error) { boot.IsEnabled = apply.IsEnabled = false; status.Text = error.Message; }
         }
-        catch (Exception error) { boot.IsEnabled = startupAvailable = false; status.Text = error.Message; }
+        RefreshStartup();
+        apply.Click += (_, _) =>
+        {
+            try { status.Text = startup.SetEnabled(boot.IsChecked == true).Detail; }
+            catch (Exception error) { status.Text = error.Message; }
+            RefreshStartup();
+        };
         var notify = Check(general, "競合や継続する問題を通知する", current.NotifyProblems);
         var shortcuts = new[] { "なし", "Ctrl + Alt + J", "Ctrl + Alt + K" };
         var shortcut = new ComboBox { ItemsSource = shortcuts, SelectedIndex = (int)current.Shortcut, MinWidth = 165, HorizontalAlignment = HorizontalAlignment.Left };
@@ -85,7 +98,7 @@ internal sealed class UserSettingsWindow : Window
         var id = new TextBox { IsReadOnly = true, Margin = new Thickness(0, 0, 0, 6) };
         Field(about, "このPCの同期用識別子", id);
         about.Children.Add(new TextBlock { Text = "相手PCの表示名は［単語の同期状況］から変更できます。", TextWrapping = TextWrapping.Wrap });
-        Link(about, "アンインストールの準備", "uninstall");
+        if (!StartupRegistration.Managed) Link(about, "アンインストールの準備", "uninstall");
         Loaded += async (_, _) =>
         {
             try { id.Text = await service.GetCurrentDeviceIdAsync(); }
@@ -102,7 +115,6 @@ internal sealed class UserSettingsWindow : Window
             {
                 Saved = await service.UpdateUserPreferencesAsync(localSeconds, cloudSeconds, include.IsChecked == true,
                     notify.IsChecked == true, count, (QuickRegistrationShortcut)shortcut.SelectedIndex);
-                if (startupAvailable && wasEnabled != (boot.IsChecked == true)) startup.SetEnabled(boot.IsChecked == true);
                 DialogResult = true;
             }
             catch (Exception error) { status.Text = error.Message; }

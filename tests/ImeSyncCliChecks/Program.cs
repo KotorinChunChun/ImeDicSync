@@ -41,7 +41,7 @@ internal static class Program
                 ("競合の一覧、候補の表示、解決", ResolvesCloudConflict),
                 ("両IMEの辞書ツール起動コマンド", OpensDictionaryTools),
                 ("同じ状態フォルダーで操作を直列化", SerializesOperations),
-                ("空白を含む実行パスでサインイン起動を設定", ConfiguresStartup)
+                ("別配置を保護して旧サインイン起動だけを解除", ConfiguresStartup)
             ];
             foreach (var (name, run) in cases)
             {
@@ -650,15 +650,19 @@ internal static class Program
             previous.GetProperty("executablePath").GetString() == previousExecutable &&
             !previous.GetProperty("matchesCurrentInstallation").GetBoolean(), "別フォルダーの起動登録を識別できません。");
 
-        var enabled = await fixture.Command("startup", "enable");
-        Require(runValue == $"\"{executable}\" --tray" && enabled.GetProperty("enabled").GetBoolean() &&
-            enabled.GetProperty("executablePath").GetString() == executable &&
-            enabled.GetProperty("matchesCurrentInstallation").GetBoolean(), "起動登録を現在の実行パスに切り替えられません。");
+        await MustReject<IOException>(() => fixture.Command("startup", "enable"));
+        await MustReject<IOException>(() => fixture.Command("startup", "disable"));
+        Require(writes == 0, "別の配置の登録を変更しました。");
+        runValue = null;
+        await MustReject<IOException>(() => fixture.Command("startup", "enable"));
+        runValue = $"\"{executable}\" --tray";
+        var enabled = await fixture.Command("startup", "status");
+        Require(enabled.GetProperty("matchesCurrentInstallation").GetBoolean(), "既存の起動登録を認識できません。");
 
         await MustReject<CliUsageException>(() => fixture.Command("startup"));
         await MustReject<CliUsageException>(() => fixture.Command("startup", "unknown"));
         await MustReject<CliUsageException>(() => fixture.Command("startup", "disable", "--extra"));
-        Require(writes == 1, "引数エラーで起動設定を書き換えました。");
+        Require(writes == 0, "引数エラーで起動設定を書き換えました。");
 
         string missingDirectory = root.CreateSubdirectory("Without executable").FullName;
         var missingInstallation = new StartupRegistration(missingDirectory, () => runValue, value =>
@@ -668,10 +672,10 @@ internal static class Program
         });
         using var missing = new Fixture(root.CreateSubdirectory("missing"), startupRegistration: missingInstallation);
         await MustReject<FileNotFoundException>(() => missing.Command("startup", "enable"));
-        Require(writes == 1, "実行ファイルがない状態で起動先を書き換えました。");
+        Require(writes == 0, "実行ファイルがない状態で起動先を書き換えました。");
 
         var removed = await fixture.Command("startup", "disable");
-        Require(writes == 2 && runValue is null && !removed.GetProperty("enabled").GetBoolean(),
+        Require(writes == 1 && runValue is null && !removed.GetProperty("enabled").GetBoolean(),
             "起動登録を無効にできません。");
     }
 

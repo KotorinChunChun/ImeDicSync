@@ -62,6 +62,8 @@ internal static class Program
     {
         var options = new CliArguments(args, ["confirm"]);
         options.RequireCount(0);
+        if (StartupRegistration.Managed)
+            throw new CliUsageException("管理版は KotorinToys または Windows のインストールされているアプリから削除してください。");
         var uninstaller = AppUninstaller.ForCurrentUser(runningInApp: false);
         if (options.Get("confirm") is not { } confirm)
         {

@@ -63,12 +63,15 @@ foreach ($origin in 'host_manual','standalone') {
         }
         $button = Find-Element $window 'OpenAppSettings'
         $button.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-        Start-Sleep -Milliseconds 1100
+        Start-Sleep -Milliseconds 1800
         $dialog = $window.FindFirst(
             [System.Windows.Automation.TreeScope]::Descendants,
             [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty,"設定 - ImeDicSync - v$version"))
         if (!$dialog -or $dialog.Current.ProcessId -ne $app.Id) { throw '設定画面の表示失敗' }
         try {
+            $apply = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+                [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::NameProperty,'適用'))
+            if (!$apply -or $apply.Current.IsOffscreen) { throw '自動起動の適用が見つかりません。' }
             if ((Send-ManagementRequest stop) -ne 'refused') { throw '設定中に停止しました。' }
         } finally { $dialog.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() }
         Start-Sleep -Milliseconds 350

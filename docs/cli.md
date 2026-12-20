@@ -281,7 +281,7 @@ $export.result
 .\ImeDicSync.Cli.exe startup disable
 ```
 
-自動起動の登録には同じフォルダーの `ImeDicSync.exe` を使います。動作中のImeDicSyncを終了するには、タスクトレイで右クリックして「終了」を選びます。
+管理用セットアップで導入した場合、`startup enable` と `startup disable` は本体と共通の直接起動予約を使います。本体経由の設定は本体で変更します。ZIP 版は旧登録の状態確認と自分の登録解除だけが可能です。`--startup` は `--tray` と同様に画面を開きません。動作中のImeDicSyncを終了するには、タスクトレイで右クリックして「終了」を選びます。
 
 ## 同期設定の修復
 
@@ -323,6 +323,6 @@ $plan.result
 .\ImeDicSync.Cli.exe uninstall --confirm $plan.result.confirm
 ```
 
-削除するのは、Windowsサインイン時の自動起動の登録、Windows資格情報マネージャーの `ImeSync:` で始まる項目（GitHubの認証情報と暗号化の鍵）、`%LOCALAPPDATA%\ImeSync` と `%LOCALAPPDATA%\ImeSync-recovery` です。両IMEの辞書と単語、変換候補に反映済みの語、同期先のデータは削除しません。最後に `ImeDicSync.exe` のあるフォルダーを手動で削除します。
+管理版ではこの操作を使用できません。ZIP 版で削除するのは、Windowsサインイン時の自動起動の登録、Windows資格情報マネージャーの `ImeSync:` で始まる項目（GitHubの認証情報と暗号化の鍵）、`%LOCALAPPDATA%\ImeSync` と `%LOCALAPPDATA%\ImeSync-recovery` です。両IMEの辞書と単語、変換候補に反映済みの語、同期先のデータは削除しません。最後に `ImeDicSync.exe` のあるフォルダーを手動で削除します。
 
 アプリで作成したMicrosoft IME辞書は設定フォルダーにあるため、残っている間は削除しません。「辞書を書き出す」で保存するか、辞書を削除してから実行してください。トレイの「設定」→「アンインストールの準備…」でも同じ操作ができます。

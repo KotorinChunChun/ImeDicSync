@@ -54,8 +54,11 @@ internal sealed class TrayHost : IDisposable
         var prepareUninstall = new ToolStripMenuItem("アンインストールの準備…") { Name = "PrepareUninstall" };
         settings.DropDownItems.Add(openSettings);
         settings.DropDownItems.Add(startup);
-        settings.DropDownItems.Add(new ToolStripSeparator());
-        settings.DropDownItems.Add(prepareUninstall);
+        if (!StartupRegistration.Managed)
+        {
+            settings.DropDownItems.Add(new ToolStripSeparator());
+            settings.DropDownItems.Add(prepareUninstall);
+        }
         prepareUninstall.Click += (_, _) => uninstall();
         menu = new ContextMenuStrip();
         menu.Items.AddRange([trayStatus, new ToolStripSeparator(), manage, quick, sync, settings, new ToolStripSeparator(), quit]);
@@ -165,8 +168,10 @@ internal sealed class TrayHost : IDisposable
     {
         try
         {
-            startup.Checked = IsCurrentStartup(action());
-            return true;
+            var state = action();
+            startup.Checked = IsCurrentStartup(state);
+            startup.ToolTipText = state.Detail;
+            return state.CanChange;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException)
         {

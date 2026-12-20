@@ -62,6 +62,8 @@ internal sealed class AppUninstaller(string stateDirectory, IStartupRegistration
         }
 
         var status = startup.GetStatus();
+        if (status.Enabled && !status.MatchesCurrentInstallation)
+            blockers.Add("別の配置の自動起動を先に確認してください。");
         var credentials = listCredentials().Order(StringComparer.Ordinal).ToArray();
         string[] kept =
         [
