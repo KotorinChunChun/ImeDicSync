@@ -37,13 +37,17 @@ if ((Test-Path -LiteralPath $output) -or
 }
 
 $selfContained = if ($IncludeRuntime) { 'true' } else { 'false' }
-$common = @('-c', 'Release', '-r', 'win-x64', '--self-contained', $selfContained, '-p:TreatWarningsAsErrors=true', '-o', $output)
+$common = @('-c', 'Release', '-r', 'win-x64', '--self-contained', $selfContained, '-p:DebugType=None', '-p:TreatWarningsAsErrors=true', '-o', $output)
+# 古い環境変数が残る PC でも Windows に登録された x64 ランタイムを使う。
+if (!$IncludeRuntime) { $common += '-p:AppHostDotNetSearch=Global' }
 if ($NoRestore) { $common += '--no-restore' }
 foreach ($project in $guiProject, $cliProject) {
     & $DotNet publish $project @common
     if ($LASTEXITCODE -ne 0) { throw "発行に失敗しました。$project" }
 }
 
+Copy-Item -LiteralPath (Join-Path $root 'src/ImeSync/Integration/KotorinToys-LICENSE') -Destination $output
+Copy-Item -LiteralPath (Join-Path $root 'src/ImeSync/Assets/ImeSync.ico') -Destination (Join-Path $output 'ImeDicSync.ico')
 Copy-Item -LiteralPath (Join-Path $root 'README.md') -Destination $output
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE') -Destination $output
 Copy-Item -LiteralPath (Join-Path $root 'docs') -Destination $output -Recurse

@@ -34,6 +34,20 @@
 4. ZIPを別のフォルダーに展開し、GUIとCLI（`ImeDicSync.Cli.exe help`）が起動すること、`LICENSE` が含まれることを確認します。
 5. `vX.Y.Z` のタグを付けてGitHub Releasesを作成し、ZIPとSHA-256のファイルを添付します。リリースノートには利用者に影響する変更と、同期データの形式を変えた場合はその旨を書きます。
 
+## KotorinToys 管理版の同時発行
+
+本体の共通保守補助（自動起動対応版）と Inno Setup 7.1.0 を使います。親の tools/ImeDicSync に配置した場合、子のルートから次を実行します。
+
+```powershell
+./scripts/Build-ManagedInstaller.ps1 -KotorinToysRoot ../.. -GitHubAppClientId $clientId -GitHubAppSlug $slug
+```
+
+発行前に既存の公式配布物と照合した GitHub App の公開 Client ID とスラッグを変数に指定します。秘密鍵や認証トークンは指定しません。版別 logs の assets に出力した ZIP、ZIP のハッシュ、管理用 setup.exe、ImeDicSync-packages.json、SHA256SUMS を公開します。いずれもランタイムを含みません。署名なしのため配布元と SHA-256 を照合します。実機の自動起動予約を変更せず、試験用の設定先で次の確認を行います。起動中の ImeDicSync がある場合は試験を中止します。
+
+```powershell
+./scripts/Test-Management.ps1 -Executable "$env:LOCALAPPDATA/Programs/ImeDicSync/ImeDicSync.exe"
+```
+
 ## CI
 
 `.github/workflows/ci.yml` が、pushとプルリクエストのたびに公開前の検査、GUIとCLIのビルド、オフラインの自動検証を実行します。実機のIMEを使う検証はCIでは行いません。
