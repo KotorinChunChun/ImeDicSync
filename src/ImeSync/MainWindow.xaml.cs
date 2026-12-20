@@ -64,6 +64,17 @@ internal partial class MainWindow : Window
         }
     }
 
+    internal string? ManagementStopBlockReason()
+    {
+        if (initialization is not { IsCompleted: true } || !CanSyncFromTray || dictionaryDialogOpen || confirmation != null)
+            return "辞書の処理が終わってから終了してください。";
+        if (composingField != null || HasUnsavedWordInput() || drafts.Any(pair =>
+            pair.Key != selected?.Id && state.Dictionaries.Any(d => d.Id == pair.Key && d.Identity == pair.Value.Identity)
+            && pair.Value.HasChanges))
+            return "入力中の単語を保存するか、入力を取り消してください。";
+        return null;
+    }
+
     internal void HideToTray()
     {
         if (confirmation is not null)
@@ -545,7 +556,7 @@ internal partial class MainWindow : Window
             return;
         }
 
-        Control? next = ReadingInput.IsKeyboardFocusWithin || e.OriginalSource == ReadingInput ? SurfaceInput :
+        System.Windows.Controls.Control? next = ReadingInput.IsKeyboardFocusWithin || e.OriginalSource == ReadingInput ? SurfaceInput :
             SurfaceInput.IsKeyboardFocusWithin || e.OriginalSource == SurfaceInput ? PartInput :
             PartInput.IsKeyboardFocusWithin || e.OriginalSource == PartInput ? CommentInput : null;
         bool submit = CommentInput.IsKeyboardFocusWithin || e.OriginalSource == CommentInput;
@@ -1043,7 +1054,11 @@ internal partial class MainWindow : Window
     }
 
     private sealed record DictionaryDraft(string Identity, string Search, string Reading, string Surface, string Comment,
-        uint? Part, DictionaryWord? Editing, IReadOnlyList<DictionaryWord> Words);
+        uint? Part, DictionaryWord? Editing, IReadOnlyList<DictionaryWord> Words)
+    {
+        internal bool HasChanges => Editing is null ? Reading.Length + Surface.Length + Comment.Length > 0 :
+            Reading != Editing.Reading || Surface != Editing.Surface || Comment != Editing.Comment || Part != Editing.PartOfSpeech;
+    }
 
     private sealed record DictionaryRow(ImeDictionary Dictionary, string Ime, DictionarySyncProgress? Local, DictionarySyncProgress? Cloud)
     {

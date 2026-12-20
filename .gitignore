@@ -4,3 +4,6 @@
 out/
 .vs/
 *.user
+
+/dev/history/*/logs/
+*.log

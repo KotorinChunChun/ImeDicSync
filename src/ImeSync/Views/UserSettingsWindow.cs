@@ -121,7 +121,7 @@ internal sealed class UserSettingsWindow : Window
             panel.Children.Add(box);
             return box;
         }
-        static void Field(Panel panel, string text, Control control)
+        static void Field(Panel panel, string text, System.Windows.Controls.Control control)
         {
             panel.Children.Add(new Label { Content = text, Target = control, Padding = new Thickness(0, 0, 0, 3) });
             control.Margin = new Thickness(0, 0, 0, 10); control.Padding = new Thickness(5);

@@ -11,6 +11,8 @@ public partial class App : Application
     private LocalDictionaryService? service;
     private TrayHost? tray;
     private bool exiting;
+    private System.Windows.Forms.Control? managementDispatcher;
+    private KotorinToys.Integration.ManagementEndpoint? management;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -22,7 +24,8 @@ public partial class App : Application
         base.OnStartup(e);
         using var identity = WindowsIdentity.GetCurrent();
         string name = $@"Local\ImeSync-{identity.User!.Value}";
-        bool startInTray = e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase);
+        bool startInTray = e.Args.Contains("--tray", StringComparer.OrdinalIgnoreCase) ||
+            e.Args.Contains("--startup", StringComparer.OrdinalIgnoreCase);
         // Create the event first so a second launch can signal before the owner has a window.
         activation = new EventWaitHandle(false, EventResetMode.AutoReset, name + ".Activate");
         var candidate = new Mutex(false, name);
@@ -54,6 +57,17 @@ public partial class App : Application
         activationWait = ThreadPool.RegisterWaitForSingleObject(activation,
             (_, _) => Dispatcher.InvokeAsync(ShowDictionaryManagement), null, Timeout.Infinite, executeOnlyOnce: false);
         _ = window.InitializeAsync();
+        // WPF と同じ UI スレッドのメッセージループに共通管理窓口を接続する。
+        managementDispatcher = new System.Windows.Forms.Control();
+        management = new KotorinToys.Integration.ManagementEndpoint("ime-dic-sync", managementDispatcher,
+            ShowDictionaryManagement, () =>
+            {
+                // 受理応答から実際の終了までに同期が始まった場合も中断しない。
+                if (StopBlockReason() is null) ExitApplication();
+            }, StopBlockReason);
+
+        string? StopBlockReason() => exiting || Windows.OfType<Window>().Any(other => other != window && other.IsVisible)
+            ? "別の画面を閉じてから終了してください。" : window.ManagementStopBlockReason();
         if (!startInTray)
         {
             ShowDictionaryManagement();
@@ -147,6 +161,8 @@ public partial class App : Application
     {
         exiting = true;
         activationWait?.Unregister(null);
+        management?.Dispose();
+        managementDispatcher?.Dispose();
         activation?.Dispose();
         tray?.Dispose();
         service?.Dispose();

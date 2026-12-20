@@ -70,7 +70,7 @@ internal sealed class QuickRegistrationWindow : Window
             finally { saving = false; body.IsEnabled = true; }
         };
 
-        void Field(string title, Control input)
+        void Field(string title, System.Windows.Controls.Control input)
         {
             body.Children.Add(new Label { Content = title, Target = input, Padding = new Thickness(0, 0, 0, 3) });
             input.Margin = new Thickness(0, 0, 0, 7); input.Padding = new Thickness(6, 4, 6, 4);
