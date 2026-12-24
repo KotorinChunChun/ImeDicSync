@@ -136,7 +136,7 @@ GitHubのアクセストークンは各PCのWindows資格情報マネージャ�
 
 削除するのは、自動起動の登録、Windows資格情報マネージャーのImeDicSyncの項目、`%LOCALAPPDATA%\ImeSync` と `%LOCALAPPDATA%\ImeSync-recovery` です。両IMEの辞書と単語、変換候補に反映済みの語、同期先のデータは残ります。CLIでは `uninstall` で同じ操作ができます。
 
-[CLIの利用手順](docs/cli.md) · [ソースからビルドする](docs/build.md) · [リリースの手順](docs/release.md)
+[CLIの利用手順](docs/cli.md) · [付属ツール（用語の収集、CSV編集、点検、スマートフォン用の変換）](docs/extras.md) · [ソースからビルドする](docs/build.md) · [リリースの手順](docs/release.md)
 
 ## ライセンス
 

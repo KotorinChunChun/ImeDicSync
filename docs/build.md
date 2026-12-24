@@ -24,6 +24,14 @@ pwsh -File ./scripts/Publish-ImeSync.ps1 -OutputDirectory ./out/ImeDicSync-check
 
 アプリのバージョンはリポジトリ直下の `Directory.Build.props` の `Version` だけで管理します。GUI・CLI・ウィンドウタイトル・GitHub通信の識別子はこの値を参照します。発行したDLLとPDBには、ビルドしたPCのフォルダーパスを含めません。
 
+## 付属ツールを発行する
+
+付属ツールは本体と別に発行します。`out/ImeDicSync-Extras-v0.1.0-win-x64-lite/` とZIP、SHA-256を作ります。使い方は [extras.md](extras.md) にあります。
+
+```powershell
+pwsh -File ./scripts/Publish-Extras.ps1
+```
+
 ## GitHubブラウザー認証を含める
 
 配布者が GitHub App を登録し、デバイスフローを有効にします。辞書同期用にリポジトリの **Contents** に読み書きを許可します。アプリから新規作成する場合は **Repository creation** の書き込みも許可します。Webhook を使用しない構成が可能です。各利用者はGitHub上でアプリに辞書同期用のリポジトリを許可します。
@@ -53,6 +61,7 @@ pwsh -File ./scripts/Publish-ImeSync.ps1 -GitHubAppClientId 'Iv1.example123' -Gi
 | 競合の検出・解決・マージ | `CloudMergeChecks` で変更した競合条件を確認する。送受信後の適用経路も変えた場合は `CloudSyncChecks` で確認する。 |
 | 同期データの形式・暗号化 | `CloudSyncChecks` の形式情報と暗号化の確認（フォルダー型と模擬GitHub）を実行する。 |
 | アンインストール、Google日本語入力の版の許可 | `LocalSyncChecks` の該当範囲を確認する。実際の資格情報や設定フォルダーを消す操作は実行しない。 |
+| 付属ツール（`tools/Extras`） | `ExtrasChecks` を実行する。辞書はメモリ上の試験用で、IMEには触れない。 |
 | ビルド・配布 | 変更した発行方式でビルドし、ZIPの内容やその方式での起動を確認する。 |
 | 公開するファイル・コミット | `pwsh -File ./scripts/Test-PublicTree.ps1 -AllCommits` で公開前の検査を行う。 |
 
@@ -67,7 +76,7 @@ dotnet run --project ./tests/LocalSyncChecks -c Release
 リリースで全機能の回帰をまとめて確認する場合に使います。
 
 ```powershell
-foreach ($check in 'CloudMergeChecks', 'CloudSyncChecks', 'ImeSyncCliChecks', 'LocalSyncChecks', 'SettingsRecoveryChecks', 'WordCopyChecks') {
+foreach ($check in 'CloudMergeChecks', 'CloudSyncChecks', 'ExtrasChecks', 'ImeSyncCliChecks', 'LocalSyncChecks', 'SettingsRecoveryChecks', 'WordCopyChecks') {
     dotnet run --project "./tests/$check" -c Release
 }
 ```
