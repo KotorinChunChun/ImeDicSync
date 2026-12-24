@@ -6,6 +6,64 @@ internal static class GoogleDiagnosticsChecks
 {
     private const string PrivateMarker = "PRIVATE-SYNTHETIC-GOOGLE-CHECK";
 
+    internal static void CheckBackup()
+    {
+        var directory = Directory.CreateTempSubdirectory($"{PrivateMarker}-");
+        try
+        {
+            string path = Path.Combine(directory.FullName, "user_dictionary.db");
+            byte[] original = Database([GoogleProtoField.Text(1, "よみ"), GoogleProtoField.Text(2, "単語"),
+                GoogleProtoField.Bytes(99, new byte[20000])]);
+            File.WriteAllBytes(path, original);
+            var provider = new GoogleDictionaryProvider(directory.FullName, path);
+            var dictionary = provider.Read().Single();
+            var before = dictionary.Words.Single();
+            var after = before with { Comment = "変更" };
+
+            provider.Apply(dictionary.Id, [new(before, after)]);
+            string backup = directory.GetFiles("previous.db", SearchOption.AllDirectories).Single().FullName;
+            Require(File.ReadAllBytes(backup).AsSpan().SequenceEqual(original) && provider.HasPendingReload &&
+                provider.Read().Single().Words.Single() == after, "変更前の辞書が完全に保存されていません。");
+
+            byte[] changed = File.ReadAllBytes(path);
+            byte[] corrupt = changed.ToArray();
+            corrupt[^1] ^= 1;
+            foreach (byte[] invalid in new byte[][] { changed[..^1], [..changed, 0], corrupt })
+            {
+                try
+                {
+                    AtomicFile.Write(backup, stream => stream.Write(invalid),
+                        verify: stream => GoogleDictionaryProvider.VerifyBackup(stream, changed));
+                    throw new InvalidOperationException("不一致のバックアップを受け入れました。");
+                }
+                catch (IOException error) when (error.Message.Contains("バックアップ")) { }
+                Require(File.ReadAllBytes(backup).AsSpan().SequenceEqual(original) &&
+                    !directory.GetFiles("*.tmp", SearchOption.AllDirectories).Any(), "照合失敗後の復旧用ファイルが不正です。");
+            }
+
+            directory.GetFiles("reload.pending", SearchOption.AllDirectories).Single().Delete();
+            using (var held = File.Open(backup, FileMode.Open, FileAccess.Read, FileShare.None))
+            {
+                try
+                {
+                    provider.Apply(dictionary.Id, [new(after, before)]);
+                    throw new InvalidOperationException("バックアップを置換できない状態で保存しました。");
+                }
+                // Windows は置換先の共有違反をアクセス拒否として返す場合もある。
+                catch (IOException error) when ((error.HResult & 0xffff) == 32) { }
+                catch (UnauthorizedAccessException error) when ((error.HResult & 0xffff) == 5) { }
+            }
+            Require(!provider.HasPendingReload && File.ReadAllBytes(path).AsSpan().SequenceEqual(changed) &&
+                File.ReadAllBytes(backup).AsSpan().SequenceEqual(original) &&
+                !directory.GetFiles("*.tmp", SearchOption.AllDirectories).Any(),
+                "バックアップの保存失敗時に辞書、反映待ち、復旧用ファイルの状態が変わりました。");
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
     internal static void DiagnoseSyntheticDatabases()
     {
         var directory = Directory.CreateTempSubdirectory($"{PrivateMarker}-");

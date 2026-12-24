@@ -250,7 +250,8 @@ internal sealed class GoogleDictionaryProvider : IDictionaryProvider, IDictionar
             EnsureRecoveryDirectory();
             if (original is not null)
             {
-                WriteAtomic(Path.Combine(recoveryDirectory, "previous.db"), original);
+                AtomicFile.Write(Path.Combine(recoveryDirectory, "previous.db"),
+                    stream => stream.Write(original), verify: stream => VerifyBackup(stream, original));
             }
             // A crash between these two writes may cause an extra reload. The
             // reverse order could leave a changed dictionary unapplied indefinitely.
@@ -263,6 +264,20 @@ internal sealed class GoogleDictionaryProvider : IDictionaryProvider, IDictionar
             if (!verified.AsSpan().SequenceEqual(updated)) throw new IOException("Google辞書の保存結果が一致しません。");
             _ = new GoogleDictionaryImage(verified);
         });
+    }
+
+    internal static void VerifyBackup(Stream backup, ReadOnlySpan<byte> original)
+    {
+        const string mismatch = "Google辞書のバックアップが元の内容と一致しないため、保存を中止しました。";
+        if (backup.Length != original.Length) throw new IOException(mismatch);
+        Span<byte> buffer = stackalloc byte[8192];
+        while (!original.IsEmpty)
+        {
+            var block = buffer[..Math.Min(buffer.Length, original.Length)];
+            backup.ReadExactly(block);
+            if (!block.SequenceEqual(original[..block.Length])) throw new IOException(mismatch);
+            original = original[block.Length..];
+        }
     }
 
     private byte[]? ReadDatabaseIfPresent()

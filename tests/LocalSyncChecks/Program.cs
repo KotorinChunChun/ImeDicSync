@@ -52,6 +52,7 @@ internal static class Program
             ("変換候補用の登録状態を反映記録と辞書の組み合わせで判定", MicrosoftProjectionChecks.ReportsCandidateRegistration),
             ("Google日本語入力の許可した版だけを記録し、別の版では許可扱いにしない", GoogleApprovalChecks.RecordsApprovedVersion),
             ("アンインストールで設定・資格情報・自動起動だけを消し、管理辞書が残る場合は拒否", UninstallChecks.RemovesOnlyAppLeftovers),
+            ("Google辞書のバックアップ照合と失敗時の保護", GoogleDiagnosticsChecks.CheckBackup),
             ("Google辞書の読み取り診断と情報の非公開", GoogleDiagnosticsChecks.DiagnoseSyntheticDatabases)
         ];
         if (args is ["--review-fixes"])
