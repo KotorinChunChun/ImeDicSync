@@ -41,6 +41,7 @@ internal partial class MainWindow : Window
         WordEntryPanel.AddHandler(TextCompositionManager.PreviewTextInputUpdateEvent, compositionStart, handledEventsToo: true);
         WordEntryPanel.AddHandler(TextCompositionManager.PreviewTextInputEvent,
             new TextCompositionEventHandler(Registration_CompositionCompleted), handledEventsToo: true);
+        ReadingAutoFill.Attach(SurfaceInput, ReadingInput, ReadingCaption, () => editingWord is null);
         timer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher)
         {
             Interval = TimeSpan.FromSeconds(15)

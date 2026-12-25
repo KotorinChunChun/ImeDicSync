@@ -38,6 +38,11 @@ internal static class Program
                     run(fixture);
                     Console.WriteLine($"成功　{name}");
                 }
+                catch (InvalidOperationException error) when (error.InnerException is
+                    System.Runtime.InteropServices.COMException { HResult: unchecked((int)0x80040111) or unchecked((int)0x80040154) })
+                {
+                    Console.WriteLine($"省略　{name}　このWindowsには日本語の読みの推定がありません。");
+                }
                 catch (Exception error)
                 {
                     failures++;
@@ -49,7 +54,7 @@ internal static class Program
         {
             root.Delete(recursive: true);
         }
-        Console.WriteLine($"{cases.Length - failures}/{cases.Length}件成功");
+        Console.WriteLine(failures == 0 ? $"{cases.Length}件に失敗なし" : $"{failures}/{cases.Length}件失敗");
         return failures == 0 ? 0 : 1;
     }
 

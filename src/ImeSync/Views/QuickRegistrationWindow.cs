@@ -24,7 +24,8 @@ internal sealed class QuickRegistrationWindow : Window
         var surface = new TextBox();
         var parts = new ComboBox { DisplayMemberPath = "Name" };
         var comment = new TextBox();
-        Field("登録先", dictionary); Field("よみ", reading); Field("単語", surface); Field("品詞", parts); Field("コメント", comment);
+        Field("登録先", dictionary); var caption = Field("よみ", reading); Field("単語", surface); Field("品詞", parts); Field("コメント", comment);
+        ReadingAutoFill.Attach(surface, reading, caption);
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap };
         body.Children.Add(status);
         var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
@@ -70,11 +71,13 @@ internal sealed class QuickRegistrationWindow : Window
             finally { saving = false; body.IsEnabled = true; }
         };
 
-        void Field(string title, Control input)
+        Label Field(string title, Control input)
         {
-            body.Children.Add(new Label { Content = title, Target = input, Padding = new Thickness(0, 0, 0, 3) });
+            var label = new Label { Content = title, Target = input, Padding = new Thickness(0, 0, 0, 3) };
+            body.Children.Add(label);
             input.Margin = new Thickness(0, 0, 0, 7); input.Padding = new Thickness(6, 4, 6, 4);
             body.Children.Add(input);
+            return label;
         }
     }
 }

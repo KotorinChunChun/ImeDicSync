@@ -285,7 +285,7 @@
                                 <ColumnDefinition Width="1.1*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Label Content="よみ" Padding="0,0,0,2" Target="{Binding ElementName=ReadingInput}" />
+                            <Label x:Name="ReadingCaption" Content="よみ" Padding="0,0,0,2" Target="{Binding ElementName=ReadingInput}" />
                             <Label Grid.Column="1" Content="単語" Padding="0,0,0,2" Target="{Binding ElementName=SurfaceInput}" />
                             <Label Grid.Column="2" Content="品詞" Padding="0,0,0,2" Target="{Binding ElementName=PartInput}" />
                             <Label Grid.Column="3" Content="コメント" Padding="0,0,0,2" Target="{Binding ElementName=CommentInput}" />

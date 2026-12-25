@@ -2,7 +2,7 @@ using System.IO.Compression;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
-using Windows.Globalization;
+using ImeSync;
 
 namespace ImeDicSync.Extras;
 
@@ -54,15 +54,13 @@ internal static partial class TermCollector
                 yield return new TermCandidate("", surface, count);
                 continue;
             }
-            var segments = JapanesePhoneticAnalyzer.GetWords(surface);
             // One segment containing kanji means Windows already knows the word (情報, 株式会社).
-            if (segments.Count == 1 && Kanji().IsMatch(surface)) continue;
-            string reading = string.Concat(segments.Select(segment => segment.YomiText)).Replace('ヴ', 'ゔ');
-            yield return new TermCandidate(Reading().IsMatch(reading) ? reading : "", surface, count);
+            if (JapaneseReading.Segments(surface).Count == 1 && Kanji().IsMatch(surface)) continue;
+            yield return new TermCandidate(JapaneseReading.Estimate(surface) ?? "", surface, count);
         }
     }
 
-    // JapanesePhoneticAnalyzer fails with CLASS_E_CLASSNOTAVAILABLE outside a single-threaded apartment.
+    // The Windows analyzer fails with CLASS_E_CLASSNOTAVAILABLE outside a single-threaded apartment.
     private static T OnStaThread<T>(Func<T> work)
     {
         T result = default!;
@@ -102,6 +100,4 @@ internal static partial class TermCollector
     private static partial Regex Term();
     [GeneratedRegex(@"[\u4E00-\u9FFF々]")]
     private static partial Regex Kanji();
-    [GeneratedRegex(@"^[ぁ-ゖー]+$")]
-    private static partial Regex Reading();
 }
