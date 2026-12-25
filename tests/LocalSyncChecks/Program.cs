@@ -52,6 +52,9 @@ internal static class Program
             ("変換候補用の登録状態を反映記録と辞書の組み合わせで判定", MicrosoftProjectionChecks.ReportsCandidateRegistration),
             ("単語からよみを推定し、手入力したよみは上書きしない", ReadingSuggestionChecks.KeepsTypedReading),
             ("Windowsの機能による読みの推定", ReadingSuggestionChecks.EstimatesWithWindows),
+            ("選択した複数行を単語とよみに分ける", SelectionWordsChecks.ParsesSelection),
+            ("選択した単語を登録・よみ待ち・登録済みに分ける", SelectionWordsChecks.PlansRegistration),
+            ("2つのショートカットに同じキーを割り当てない", SelectionWordsChecks.ProtectsShortcuts),
             ("Google日本語入力の許可した版だけを記録し、別の版では許可扱いにしない", GoogleApprovalChecks.RecordsApprovedVersion),
             ("アンインストールで設定・資格情報・自動起動だけを消し、管理辞書が残る場合は拒否", UninstallChecks.RemovesOnlyAppLeftovers),
             ("Google辞書の読み取り診断と情報の非公開", GoogleDiagnosticsChecks.DiagnoseSyntheticDatabases)

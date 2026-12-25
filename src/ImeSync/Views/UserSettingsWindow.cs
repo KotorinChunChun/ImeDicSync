@@ -36,9 +36,11 @@ internal sealed class UserSettingsWindow : Window
         }
         catch (Exception error) { boot.IsEnabled = startupAvailable = false; status.Text = error.Message; }
         var notify = Check(general, "競合や継続する問題を通知する", current.NotifyProblems);
-        var shortcuts = new[] { "なし", "Ctrl + Alt + J", "Ctrl + Alt + K" };
+        var shortcuts = new[] { "なし", "Ctrl + Alt + J", "Ctrl + Alt + K", "Ctrl + Alt + H", "Ctrl + Alt + U" };
         var shortcut = new ComboBox { ItemsSource = shortcuts, SelectedIndex = (int)current.Shortcut, MinWidth = 165, HorizontalAlignment = HorizontalAlignment.Left };
         Field(general, "単語登録のショートカット", shortcut);
+        var selection = new ComboBox { ItemsSource = shortcuts, SelectedIndex = (int)current.SelectionShortcut, MinWidth = 165, HorizontalAlignment = HorizontalAlignment.Left };
+        Field(general, "選択中の文字を登録するショートカット", selection);
 
         var sync = Tab("同期");
         var local = Number(sync, "PC内の確認間隔（秒）", current.LocalIntervalSeconds);
@@ -101,7 +103,8 @@ internal sealed class UserSettingsWindow : Window
             try
             {
                 Saved = await service.UpdateUserPreferencesAsync(localSeconds, cloudSeconds, include.IsChecked == true,
-                    notify.IsChecked == true, count, (QuickRegistrationShortcut)shortcut.SelectedIndex);
+                    notify.IsChecked == true, count, (QuickRegistrationShortcut)shortcut.SelectedIndex,
+                    (QuickRegistrationShortcut)selection.SelectedIndex);
                 if (startupAvailable && wasEnabled != (boot.IsChecked == true)) startup.SetEnabled(boot.IsChecked == true);
                 DialogResult = true;
             }
