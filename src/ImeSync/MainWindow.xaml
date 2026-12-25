@@ -226,6 +226,7 @@
                                         <MenuItem x:Name="BackupMenuItem" Header="バックアップ・復元" Click="DictionaryBackup_Click" />
                                         <MenuItem x:Name="ExportMenuItem" Header="辞書を書き出す" Click="DictionaryExport_Click" />
                                         <MenuItem Header="保留を確認" Click="DictionaryHold_Click" />
+                                        <MenuItem Header="ATOK・ほかのIME" Click="ExternalImes_Click" AutomationProperties.AutomationId="OpenExternalImes" />
                                         <Separator />
                                         <MenuItem Header="同期設定の修復" Click="SettingsRepair_Click" AutomationProperties.AutomationId="OpenSettingsRepair" />
                                     </ContextMenu>

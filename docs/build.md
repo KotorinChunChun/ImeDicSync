@@ -54,6 +54,8 @@ pwsh -File ./scripts/Publish-ImeSync.ps1 -GitHubAppClientId 'Iv1.example123' -Gi
 | GUIの表示・画面操作、トレイ・自動起動 | 変更した画面か操作を1台で起動して確認する。 |
 | CLIの引数・出力・終了コード | `ImeSyncCliChecks` を実行するか、変更したコマンドを直接確認する。 |
 | 辞書の登録・削除・取り込み、PC内の辞書同期 | `LocalSyncChecks` の該当範囲を確認する。変更が純正辞書への書き込みや変換候補への反映に及ぶ場合は、対象のIMEと操作を1台で実測する。 |
+| 選択中の文字の登録 | `LocalSyncChecks` で文字の分け方を確認する。取得方法を変えた場合は、テキスト欄・ブラウザー・表計算・ターミナルでショートカットを実測する。 |
+| ATOK・Mozc・CorvusSKKとの同期 | `LocalSyncChecks` と `ImeSyncCliChecks` で形式と差分を確認する。いずれも一時フォルダーのファイルを使う。 |
 | 辞書全体・選択語の単発コピー | `WordCopyChecks` でコピー4方向、品詞・コメントの選択、変更検知時刻の扱いと再試行を確認する。 |
 | 同期設定の退避・初期化・復元 | `SettingsRecoveryChecks` で管理ファイルの破損・欠落、復元後の初回同期と辞書の保持を隔離して確認する。 |
 | GitHub認証・リポジトリの作成や選択、クラウド接続 | `CloudSyncChecks` の模擬通信か、変更した設定操作を確認する。権限やAPIの挙動が変更点である場合は、該当操作だけを試験用の接続先で確認する。 |

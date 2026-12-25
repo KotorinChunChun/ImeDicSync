@@ -120,6 +120,11 @@ internal static class Program
         preferences set [--local-seconds <秒>] [--cloud-seconds <秒>] [--include-existing <true|false>]
                         [--notify <true|false>] [--backup-generations <世代数>] [--shortcut <キー>] [--selection-shortcut <キー>]
                         キー: off、ctrl-alt-j、ctrl-alt-k、ctrl-alt-h、ctrl-alt-u
+        external list
+        external connect <atok|mozc|corvusskk> <辞書ID> [--target <接続先の辞書名>] [--allow-version <版>] [--confirm <確認値>]
+        external sync <atok|mozc|corvusskk> [--deletions <delete|return>]
+        external done atok
+        external disconnect <atok|mozc|corvusskk>
         words batch <辞書ID> <単語ID,...> [--delete | --pos <品詞>] [--confirm <確認値>]
         sync include-held <辞書ID> <相手辞書ID> [--confirm <確認値>]
         words add <辞書ID> <よみ> <単語> <品詞コード> [--comment <文字列>] [--variant <属性>]

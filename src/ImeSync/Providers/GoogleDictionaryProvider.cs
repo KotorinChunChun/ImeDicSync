@@ -9,6 +9,13 @@ using System.Text;
 
 namespace ImeSync;
 
+/// <summary>Names and folders that differ between the builds of Mozc.</summary>
+internal sealed record MozcProduct(string DataFolder, string ToolName, string? TestedVersion)
+{
+    public static MozcProduct Google { get; } = new(Path.Combine("Google", "Google Japanese Input"), "GoogleIMEJaTool", "3.35.6350.0");
+    public static MozcProduct Mozc { get; } = new("Mozc", "mozc_tool", null);
+}
+
 internal sealed class GoogleDictionaryProvider : IDictionaryProvider, IDictionaryLifecycleProvider, IStandaloneDictionaryRemovalProvider
 {
     // Values are the consecutive PosType enum codes in Mozc user_dictionary_storage.proto.
@@ -28,25 +35,26 @@ internal sealed class GoogleDictionaryProvider : IDictionaryProvider, IDictionar
     private readonly string marker;
     private readonly string mutexName;
     private readonly string stateDirectory;
-    private const string TestedVersion = "3.35.6350.0";
+    private readonly MozcProduct product;
     private const int MaxReadBytes = 512 * 1024 * 1024;
 
     public ImeKind Kind => ImeKind.Google;
     public IReadOnlyList<PartOfSpeech> GetPartsOfSpeech() => Positions;
 
-    internal GoogleDictionaryProvider(string stateDirectory, string? databasePath = null)
+    internal GoogleDictionaryProvider(string stateDirectory, string? databasePath = null, MozcProduct? product = null)
     {
+        this.product = product ?? MozcProduct.Google;
         isolated = databasePath is not null;
         this.stateDirectory = Path.GetFullPath(stateDirectory);
-        database = ResolveDatabasePath(databasePath);
+        database = ResolveDatabasePath(databasePath, this.product);
         string pathHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(database.ToUpperInvariant())));
         recoveryDirectory = Path.Combine(Path.GetFullPath(stateDirectory), "Google", pathHash);
         marker = Path.Combine(recoveryDirectory, "reload.pending");
         mutexName = @"Local\ImeSync.Google." + pathHash;
     }
 
-    private static string ResolveDatabasePath(string? databasePath) =>
-        Path.GetFullPath(databasePath ?? Path.Combine(LocalAppDataLow(), "Google", "Google Japanese Input", "user_dictionary.db"));
+    private static string ResolveDatabasePath(string? databasePath, MozcProduct product) =>
+        Path.GetFullPath(databasePath ?? Path.Combine(LocalAppDataLow(), product.DataFolder, "user_dictionary.db"));
 
     [DllImport("shell32.dll", ExactSpelling = true)]
     private static extern int SHGetKnownFolderPath(in Guid id, uint flags, nint token, out nint path);
@@ -89,7 +97,7 @@ internal sealed class GoogleDictionaryProvider : IDictionaryProvider, IDictionar
         string path;
         try
         {
-            path = ResolveDatabasePath(databasePath);
+            path = ResolveDatabasePath(databasePath, MozcProduct.Google);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException
             or ExternalException or NotSupportedException)
@@ -153,10 +161,10 @@ internal sealed class GoogleDictionaryProvider : IDictionaryProvider, IDictionar
     {
         try
         {
-            var version = FileVersionInfo.GetVersionInfo(FindToolPath());
+            var version = FileVersionInfo.GetVersionInfo(FindToolPath(MozcProduct.Google));
             string numericVersion = FormattableString.Invariant(
                 $"{version.FileMajorPart}.{version.FileMinorPart}.{version.FileBuildPart}.{version.FilePrivatePart}");
-            return ("found", numericVersion, version.FileVersion == TestedVersion ||
+            return ("found", numericVersion, version.FileVersion == MozcProduct.Google.TestedVersion ||
                 (approved is not null && version.FileVersion == approved));
         }
         catch (FileNotFoundException) { return ("missing", null, null); }
@@ -358,7 +366,7 @@ internal sealed class GoogleDictionaryProvider : IDictionaryProvider, IDictionar
             return new GoogleToolState(false, null, false, false);
         }
         string? version = FileVersionInfo.GetVersionInfo(path).FileVersion;
-        return new GoogleToolState(true, version, version == TestedVersion,
+        return new GoogleToolState(true, version, version is not null && version == product.TestedVersion,
             version is not null && version == GoogleWriteApproval.Read(stateDirectory));
     }
 
@@ -385,7 +393,7 @@ internal sealed class GoogleDictionaryProvider : IDictionaryProvider, IDictionar
     {
         string path = FindToolPath();
         string? version = FileVersionInfo.GetVersionInfo(path).FileVersion;
-        if (version != TestedVersion && (version is null || version != GoogleWriteApproval.Read(stateDirectory)))
+        if (version != product.TestedVersion && (version is null || version != GoogleWriteApproval.Read(stateDirectory)))
         {
             throw new NotSupportedException(
                 $"Google日本語入力 {version} では、辞書の書き込みと反映をまだ確認していません。辞書管理の「詳細」から、この版での書き込みを許可できます。");
@@ -393,23 +401,25 @@ internal sealed class GoogleDictionaryProvider : IDictionaryProvider, IDictionar
         return path;
     }
 
-    private static string FindToolPath()
+    private string FindToolPath() => FindToolPath(product);
+
+    private static string FindToolPath(MozcProduct product)
     {
         foreach (var folder in new[] { Environment.SpecialFolder.ProgramFilesX86, Environment.SpecialFolder.ProgramFiles })
         {
             string root = Environment.GetFolderPath(folder);
             if (root.Length == 0) continue;
-            string path = Path.Combine(root, "Google", "Google Japanese Input", "GoogleIMEJaTool.exe");
+            string path = Path.Combine(root, product.DataFolder, product.ToolName + ".exe");
             if (!File.Exists(path)) continue;
             return path;
         }
         throw new FileNotFoundException("Google日本語入力の辞書ツールが見つかりません。");
     }
 
-    private static void EnsureToolClosed()
+    private void EnsureToolClosed()
     {
         using var current = Process.GetCurrentProcess();
-        var processes = Process.GetProcessesByName("GoogleIMEJaTool");
+        var processes = Process.GetProcessesByName(product.ToolName);
         try
         {
             if (processes.Any(process => !process.HasExited && process.SessionId == current.SessionId))

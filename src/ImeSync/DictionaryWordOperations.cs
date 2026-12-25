@@ -19,7 +19,10 @@ internal static class DictionarySearch
 
 internal sealed partial class LocalDictionaryService
 {
-    public Task<LocalDictionaryState> EditWordsAsync(DictionaryId id, string identity, IReadOnlyList<WordChange> changes) => Run(() =>
+    public Task<LocalDictionaryState> EditWordsAsync(DictionaryId id, string identity, IReadOnlyList<WordChange> changes) =>
+        Run(() => EditWords(id, identity, changes));
+
+    private LocalDictionaryState EditWords(DictionaryId id, string identity, IReadOnlyList<WordChange> changes)
     {
         var profile = store.Read();
         EnsureWordEditAllowed(profile, id);
@@ -47,5 +50,5 @@ internal sealed partial class LocalDictionaryService
                 !changes.Any(other => other.After == before) && words!.Contains(before)))
             throw new InvalidOperationException("書き込み結果を確認できません。同期状況とバックアップを確認してください。");
         return result;
-    });
+    }
 }

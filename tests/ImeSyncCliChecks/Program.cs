@@ -41,6 +41,7 @@ internal static class Program
                 ("競合の一覧、候補の表示、解決", ResolvesCloudConflict),
                 ("両IMEの辞書ツール起動コマンド", OpensDictionaryTools),
                 ("同じ状態フォルダーで操作を直列化", SerializesOperations),
+                ("ATOKとMozcの接続、双方向の反映、削除の保留、解除", SyncsExternalImes),
                 ("空白を含む実行パスでサインイン起動を設定", ConfiguresStartup)
             ];
             foreach (var (name, run) in cases)
@@ -624,6 +625,57 @@ internal static class Program
             "各IMEの起動コマンドが対応する処理を呼び出していません。");
     }
 
+    private static async Task SyncsExternalImes(DirectoryInfo root)
+    {
+        using var fixture = new Fixture(root);
+        await fixture.Command("words", "add", Google, "そくりょう", "測量", "1");
+        string export = Path.Combine(root.CreateSubdirectory("ATOK").FullName, "ATOKの単語一覧.txt");
+        void Export(params string[] lines) => File.WriteAllText(export, "!!ATOK_TANGO_TEXT_HEADER_1\r\n" + string.Join("\r\n", lines), System.Text.Encoding.Unicode);
+        async Task<string[]> Surfaces() => (await fixture.Service.RefreshAsync()).Dictionaries.Single(item => item.Id.Ime == ImeKind.Google)
+            .Words.Select(word => word.Surface).Order(StringComparer.Ordinal).ToArray();
+        async Task Connect(string ime, params string[] options)
+        {
+            string[] command = ["external", "connect", ime, Google, .. options];
+            var preview = await fixture.Command(command);
+            Require(!preview.GetProperty("applied").GetBoolean(), "確認せずに接続しました。");
+            var applied = await fixture.Command([.. command, "--confirm", preview.GetProperty("confirmation").GetString()!]);
+            Require(applied.GetProperty("applied").GetBoolean(), "接続できませんでした。");
+        }
+
+        Export("きじゅんてん\t基準点\t名詞");
+        await Connect("atok");
+        Require((await Surfaces()).SequenceEqual(new[] { "基準点", "測量" }.Order(StringComparer.Ordinal)), "ATOKの単語を取り込みません。");
+        Require(File.ReadAllText(Path.Combine(root.FullName, "ATOK", "ATOKへ登録.txt")).Contains("そくりょう\t測量\t名詞"), "ATOKに渡すファイルがありません。");
+        await Connect("mozc", "--target", "業務");
+
+        // The automatic synchronization carries a word to every connected IME.
+        await fixture.Command("words", "add", Google, "ひょうてい", "標定", "1");
+        await fixture.Service.AutoSyncAsync();
+        var mozc = new MozcDictionary(Path.Combine(root.FullName, "mozc-check"), Path.Combine(root.FullName, "mozc.db"));
+        Require(mozc.Read("業務", null)!.Words.Count == 3, "Mozcへ自動で反映しません。");
+        mozc.Apply("業務", [new("すいじゅん", "水準", 1)], [new("ひょうてい", "標定", 1)]);
+        await fixture.Service.AutoSyncAsync();
+        Require((await Surfaces()).SequenceEqual(new[] { "基準点", "水準", "測量" }.Order(StringComparer.Ordinal)), "Mozcでの追加と削除を反映しません。");
+
+        await fixture.Command("external", "sync", "atok");
+        var done = await fixture.Command("external", "done", "atok");
+        Require(done[0].GetProperty("link").GetProperty("pendingAdd").GetInt32() == 0 &&
+            !File.Exists(Path.Combine(root.FullName, "ATOK", "ATOKへ登録.txt")), "取り込み済みの記録が残りません。");
+        await Task.Delay(20);
+        Export("きじゅんてん\t基準点\t名詞", "すいじゅん\t水準\t名詞");
+        var state = await fixture.Service.AutoSyncAsync();
+        Require((await Surfaces()).Length == 3 && state.Messages.Any(message => message.StartsWith("ATOK")), "ATOKにない単語を保留しません。");
+        await fixture.Command("external", "sync", "atok", "--deletions", "delete");
+        Require((await Surfaces()).SequenceEqual(new[] { "基準点", "水準" }.Order(StringComparer.Ordinal)), "選んだ削除を反映しません。");
+        await fixture.Service.AutoSyncAsync();
+        Require(mozc.Read("業務", null)!.Words.Count == 2, "ATOKでの削除がMozcへ伝わりません。");
+
+        await fixture.Command("external", "disconnect", "mozc");
+        await fixture.Command("words", "add", Google, "かいじょ", "解除後", "1");
+        await fixture.Service.AutoSyncAsync();
+        Require(mozc.Read("業務", null)!.Words.Count == 2, "解除した後も反映しました。");
+    }
+
     private static async Task ConfiguresStartup(DirectoryInfo root)
     {
         string directory = root.CreateSubdirectory("ImeDicSync with spaces").FullName;
@@ -744,7 +796,9 @@ internal static class Program
             microsoft ??= new TestReplica.TestDictionary(ImeKind.Microsoft);
             google ??= new TestReplica.TestDictionary(ImeKind.Google);
             service = new LocalDictionaryService(root.FullName, microsoft, google, () => false, () => { },
-                openGoogleTool: () => GoogleToolOpens++, openMicrosoftTool: () => MicrosoftToolOpens++);
+                openGoogleTool: () => GoogleToolOpens++, openMicrosoftTool: () => MicrosoftToolOpens++,
+                externalImes: [new AtokWordFiles(Path.Combine(root.FullName, "ATOK")),
+                    new MozcDictionary(Path.Combine(root.FullName, "mozc-state"), Path.Combine(root.FullName, "mozc.db"))]);
             commands = new CliCommands(service, TextReader.Null, hasStandardInput: false, startupRegistration);
         }
 

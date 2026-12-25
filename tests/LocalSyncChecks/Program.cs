@@ -55,6 +55,10 @@ internal static class Program
             ("選択した複数行を単語とよみに分ける", SelectionWordsChecks.ParsesSelection),
             ("選択した単語を登録・よみ待ち・登録済みに分ける", SelectionWordsChecks.PlansRegistration),
             ("2つのショートカットに同じキーを割り当てない", SelectionWordsChecks.ProtectsShortcuts),
+            ("ATOKの単語ファイルの読み書きと制限", ExternalImeChecks.ReadsAndWritesAtokFiles),
+            ("CorvusSKKの学習内容を保ったまま単語を追加・削除", ExternalImeChecks.EditsSkkDictionary),
+            ("Mozcの指定した辞書だけを読み書き", ExternalImeChecks.SyncsMozcDatabase),
+            ("他のIMEとの追加・削除・保留の判定", ExternalImeChecks.PlansBothDirections),
             ("Google日本語入力の許可した版だけを記録し、別の版では許可扱いにしない", GoogleApprovalChecks.RecordsApprovedVersion),
             ("アンインストールで設定・資格情報・自動起動だけを消し、管理辞書が残る場合は拒否", UninstallChecks.RemovesOnlyAppLeftovers),
             ("Google辞書の読み取り診断と情報の非公開", GoogleDiagnosticsChecks.DiagnoseSyntheticDatabases)

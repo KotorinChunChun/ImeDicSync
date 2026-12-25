@@ -26,6 +26,7 @@ internal sealed partial class CliCommands(LocalDictionaryService service, TextRe
             "startup" => Startup(remaining),
             "preferences" => await PreferencesAsync(remaining),
             "tool" => await OpenToolAsync(remaining),
+            "external" => await ExternalAsync(remaining),
             "google" => await GoogleAsync(remaining),
             _ => throw new CliUsageException("コマンドを確認してください。help で一覧を表示できます。")
         };

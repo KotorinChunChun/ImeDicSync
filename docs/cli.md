@@ -10,6 +10,7 @@
 - `backups cleanup <残す単語編集の世代数>` は辞書ごとの整理候補を表示します。表示された確認値を `--confirm` で指定すると、確認した単語編集の世代を整理します。一括取り込み、辞書削除、同期先変更、コピー前の世代は保持します。
 - `cloud device-id` でこのPCの同期用識別子を確認します。`cloud device-name <PC識別子> --name <表示名>` はローカル表示名を設定します。`--name` を省くと表示名を解除します。
 - `preferences show` と `preferences set` で一般設定を操作できます。指定できる設定は `help` を参照してください。起動中のGUIには次回起動時に反映されます。
+- `external list` でATOK・Mozc・CorvusSKKの検出状況、接続、ATOKと受け渡すファイルの場所を表示します。`external connect <IME> <辞書ID>` は反映する語数を表示し、表示された確認値を `--confirm` で指定すると接続します。Mozcでは `--target` で相手の辞書名、`--allow-version` で書き込みを許可する版を指定します。`external sync <IME>` は差分を反映し、保留中の削除は `--deletions delete`（辞書からも削除）か `--deletions return`（IMEへ戻す）で処理します。ATOKがファイルを取り込んだ後は `external done atok` で記録します。
 
 ZIPを展開したフォルダーでPowerShell 7（`pwsh`）を開き、`ImeDicSync.Cli.exe` を実行します。ヘルプ以外の応答はJSONです。終了コードは成功が `0`、処理エラーが `1`、引数の書式エラーが `2` です。
 

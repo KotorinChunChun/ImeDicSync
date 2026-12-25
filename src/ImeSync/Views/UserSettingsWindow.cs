@@ -47,6 +47,7 @@ internal sealed class UserSettingsWindow : Window
         var cloud = Number(sync, "PC間の確認間隔（秒）", current.CloudIntervalSeconds);
         var include = Check(sync, "同期を始めるときに登録済みの単語も含める", current.IncludeExistingWords);
         Link(sync, "PC間同期の接続・認証・暗号化", "cloud");
+        Link(sync, "ATOK・ほかのIMEとの同期", "external");
 
         var backup = Tab("バックアップと保守");
         var retention = Number(backup, "辞書ごとに残す単語編集の世代数（0は無制限）", current.BackupGenerations);
@@ -83,7 +84,7 @@ internal sealed class UserSettingsWindow : Window
         Link(backup, "辞書の診断", "diagnostics");
 
         var about = Tab("アプリ情報");
-        about.Children.Add(new TextBlock { Text = $"{AppInfo.Name} v{AppInfo.Version}{Environment.NewLine}Microsoft IME・Google日本語入力", Margin = new Thickness(0, 0, 0, 10) });
+        about.Children.Add(new TextBlock { Text = $"{AppInfo.Name} v{AppInfo.Version}{Environment.NewLine}Microsoft IME・Google日本語入力・ATOK・Mozc・CorvusSKK", Margin = new Thickness(0, 0, 0, 10) });
         var id = new TextBox { IsReadOnly = true, Margin = new Thickness(0, 0, 0, 6) };
         Field(about, "このPCの同期用識別子", id);
         about.Children.Add(new TextBlock { Text = "相手PCの表示名は［単語の同期状況］から変更できます。", TextWrapping = TextWrapping.Wrap });
