@@ -55,7 +55,7 @@ pwsh -File ./scripts/Publish-ImeSync.ps1 -GitHubAppClientId 'Iv1.example123' -Gi
 | CLIの引数・出力・終了コード | `ImeSyncCliChecks` を実行するか、変更したコマンドを直接確認する。 |
 | 辞書の登録・削除・取り込み、PC内の辞書同期 | `LocalSyncChecks` の該当範囲を確認する。変更が純正辞書への書き込みや変換候補への反映に及ぶ場合は、対象のIMEと操作を1台で実測する。 |
 | 選択中の文字の登録 | `LocalSyncChecks` で文字の分け方を確認する。取得方法を変えた場合は、テキスト欄・ブラウザー・表計算・ターミナルでショートカットを実測する。 |
-| ATOK・Mozc・CorvusSKKとの同期 | `LocalSyncChecks` と `ImeSyncCliChecks` で形式と差分を確認する。いずれも一時フォルダーのファイルを使う。 |
+| ATOK・Mozc・CorvusSKKとの同期 | `LocalSyncChecks` と `ImeSyncCliChecks` で形式と差分を確認する。いずれも一時フォルダーのファイルを使う。書き込みや再読み込みの方法を変えた場合は、対象のIMEを導入して実測する。 |
 | 辞書全体・選択語の単発コピー | `WordCopyChecks` でコピー4方向、品詞・コメントの選択、変更検知時刻の扱いと再試行を確認する。 |
 | 同期設定の退避・初期化・復元 | `SettingsRecoveryChecks` で管理ファイルの破損・欠落、復元後の初回同期と辞書の保持を隔離して確認する。 |
 | GitHub認証・リポジトリの作成や選択、クラウド接続 | `CloudSyncChecks` の模擬通信か、変更した設定操作を確認する。権限やAPIの挙動が変更点である場合は、該当操作だけを試験用の接続先で確認する。 |
@@ -66,6 +66,12 @@ pwsh -File ./scripts/Publish-ImeSync.ps1 -GitHubAppClientId 'Iv1.example123' -Gi
 | 付属ツール（`tools/Extras`） | `ExtrasChecks` を実行する。辞書はメモリ上の試験用で、IMEには触れない。 |
 | ビルド・配布 | 変更した発行方式でビルドし、ZIPの内容やその方式での起動を確認する。 |
 | 公開するファイル・コミット | `pwsh -File ./scripts/Test-PublicTree.ps1 -AllCommits` で公開前の検査を行う。 |
+
+実物のIMEで試すときの注意：
+
+- `IMESYNC_STATE_DIRECTORY` で設定フォルダーを分けても、Microsoft IMEの辞書は分かれない。試験用に作った辞書の単語は既定の辞書にも投影されるため、常駐中のImeDicSyncがあると同期相手へ広がる。先に常駐を終了する。
+- パッケージ化されたアプリ（MSIX）の中から起動すると、`%APPDATA%` に新しく作るフォルダーがそのアプリ専用の場所に移される。通常のターミナルから実行する。
+- `mozc_server.exe` は直接起動すると終了する。`mozc_tool.exe --mode=config_dialog` を開くと、正規の手順で起動する。
 
 自動検証を1群だけ実行する例です。通常は実機用の `IMESYNC_TEST_GITHUB_*` を設定していないセッションで実行します。
 

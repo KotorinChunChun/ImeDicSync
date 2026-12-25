@@ -13,7 +13,7 @@ namespace ImeSync;
 internal sealed record MozcProduct(string DataFolder, string ToolName, string? TestedVersion)
 {
     public static MozcProduct Google { get; } = new(Path.Combine("Google", "Google Japanese Input"), "GoogleIMEJaTool", "3.35.6350.0");
-    public static MozcProduct Mozc { get; } = new("Mozc", "mozc_tool", null);
+    public static MozcProduct Mozc { get; } = new("Mozc", "mozc_tool", "3.35.6354.100");
 }
 
 internal sealed class GoogleDictionaryProvider : IDictionaryProvider, IDictionaryLifecycleProvider, IStandaloneDictionaryRemovalProvider
