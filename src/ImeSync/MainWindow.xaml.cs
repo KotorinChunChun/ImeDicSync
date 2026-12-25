@@ -41,6 +41,7 @@ internal partial class MainWindow : Window
         WordEntryPanel.AddHandler(TextCompositionManager.PreviewTextInputUpdateEvent, compositionStart, handledEventsToo: true);
         WordEntryPanel.AddHandler(TextCompositionManager.PreviewTextInputEvent,
             new TextCompositionEventHandler(Registration_CompositionCompleted), handledEventsToo: true);
+        ReadingAutoFill.Attach(SurfaceInput, ReadingInput, ReadingCaption, () => editingWord is null);
         timer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher)
         {
             Interval = TimeSpan.FromSeconds(15)
@@ -66,7 +67,7 @@ internal partial class MainWindow : Window
 
     internal string? ManagementStopBlockReason()
     {
-        if (initialization is not { IsCompleted: true } || !CanSyncFromTray || dictionaryDialogOpen || confirmation != null)
+        if (initialization is not { IsCompleted: true } || !CanSyncFromTray || registeringSelection || dictionaryDialogOpen || confirmation != null)
             return "辞書の処理が終わってから終了してください。";
         if (composingField != null || HasUnsavedWordInput() || drafts.Any(pair =>
             pair.Key != selected?.Id && state.Dictionaries.Any(d => d.Id == pair.Key && d.Identity == pair.Value.Identity)

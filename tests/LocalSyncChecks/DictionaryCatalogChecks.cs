@@ -122,7 +122,7 @@ internal static class DictionaryCatalogChecks
         using var service = fixture.Open();
         var created = Complete(service.CreateSharedDictionaryAsync(ImeKind.Microsoft, "バックアップ試験"));
         var originalLink = created.Links.Single();
-        Complete(service.UpdateUserPreferencesAsync(15, 60, true, true, 1, QuickRegistrationShortcut.Disabled));
+        Complete(service.UpdateUserPreferencesAsync(15, 60, true, true, 1, QuickRegistrationShortcut.Disabled, QuickRegistrationShortcut.Disabled));
         var microsoft = originalLink.Microsoft;
         var google = originalLink.Google;
         var restoreWord = new DictionaryWord("はくろ", "復元試験白露", 100, "保存時");

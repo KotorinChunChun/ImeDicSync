@@ -17,10 +17,12 @@ internal sealed class TrayHost : IDisposable
     private readonly ToolStripMenuItem trayStatus;
     private UserPreferences preferences = new();
     private QuickRegistrationShortcut activeShortcut;
+    private QuickRegistrationShortcut activeSelectionShortcut;
     private DateTimeOffset? firstProblemAt;
     private bool notified;
     private bool disposed;
     private const int HotKeyId = 0x4751;
+    private const int SelectionHotKeyId = 0x4752;
     private readonly ContextMenuStrip menu;
     private readonly ToolStripMenuItem startup;
     private readonly StartupRegistration registration = new(AppContext.BaseDirectory);
@@ -40,6 +42,7 @@ internal sealed class TrayHost : IDisposable
         source?.AddHook(HandleHotKey);
         window.TrayStatusChanged += UpdateSyncStatus;
         window.PreferencesChanged += ApplyPreferences;
+        window.RegistrationNotice += ShowRegistrationNotice;
 
         var manage = new ToolStripMenuItem("辞書管理") { Name = "OpenDictionaryManagement" };
         var sync = new ToolStripMenuItem("今すぐ同期") { Name = "SyncNow" };
@@ -116,29 +119,56 @@ internal sealed class TrayHost : IDisposable
     private void ApplyPreferences(UserPreferences settings)
     {
         preferences = settings;
-        if (activeShortcut == settings.Shortcut || source is null) return;
-        var old = activeShortcut;
-        if (old != QuickRegistrationShortcut.Disabled) UnregisterHotKey(source.Handle, HotKeyId);
-        activeShortcut = QuickRegistrationShortcut.Disabled;
-        if (settings.Shortcut == QuickRegistrationShortcut.Disabled || TryShortcut(settings.Shortcut)) return;
-        TryShortcut(old);
+        if (source is null || (activeShortcut, activeSelectionShortcut) == (settings.Shortcut, settings.SelectionShortcut)) return;
+        var (oldShortcut, oldSelection) = (activeShortcut, activeSelectionShortcut);
+        // Release both first, so that the two settings can exchange their keys.
+        ReleaseShortcuts();
+        bool registered = TryShortcut(HotKeyId, settings.Shortcut, ref activeShortcut);
+        registered &= TryShortcut(SelectionHotKeyId, settings.SelectionShortcut, ref activeSelectionShortcut);
+        if (registered) return;
+        if (activeShortcut != settings.Shortcut && oldShortcut != activeSelectionShortcut)
+            TryShortcut(HotKeyId, oldShortcut, ref activeShortcut);
+        if (activeSelectionShortcut != settings.SelectionShortcut && oldSelection != activeShortcut)
+            TryShortcut(SelectionHotKeyId, oldSelection, ref activeSelectionShortcut);
         notification.ShowBalloonTip(4500, "ImeDicSync", "ショートカットを登録できませんでした。設定で別のキーを選択してください。", ToolTipIcon.Warning);
     }
 
-    private bool TryShortcut(QuickRegistrationShortcut shortcut)
+    private bool TryShortcut(int id, QuickRegistrationShortcut shortcut, ref QuickRegistrationShortcut active)
     {
-        if (source is null || shortcut == QuickRegistrationShortcut.Disabled) return false;
-        uint key = shortcut == QuickRegistrationShortcut.ControlAltJ ? 0x4Au : 0x4Bu;
-        if (!RegisterHotKey(source.Handle, HotKeyId, 0x4003, key)) return false;
-        activeShortcut = shortcut;
+        if (shortcut == QuickRegistrationShortcut.Disabled) return true;
+        uint key = shortcut switch
+        {
+            QuickRegistrationShortcut.ControlAltJ => 'J',
+            QuickRegistrationShortcut.ControlAltK => 'K',
+            QuickRegistrationShortcut.ControlAltH => 'H',
+            _ => 'U'
+        };
+        if (source is null || !RegisterHotKey(source.Handle, id, 0x4003, key)) return false;
+        active = shortcut;
         return true;
+    }
+
+    private void ReleaseShortcuts()
+    {
+        if (source is null) return;
+        if (activeShortcut != QuickRegistrationShortcut.Disabled) UnregisterHotKey(source.Handle, HotKeyId);
+        if (activeSelectionShortcut != QuickRegistrationShortcut.Disabled) UnregisterHotKey(source.Handle, SelectionHotKeyId);
+        activeShortcut = activeSelectionShortcut = QuickRegistrationShortcut.Disabled;
+    }
+
+    private void ShowRegistrationNotice(string text, bool warning)
+    {
+        if (!disposed) notification.ShowBalloonTip(4500, "ImeDicSync", text[..Math.Min(text.Length, 255)],
+            warning ? ToolTipIcon.Warning : ToolTipIcon.Info);
     }
 
     private IntPtr HandleHotKey(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (message != 0x0312 || wParam.ToInt32() != HotKeyId || disposed) return IntPtr.Zero;
+        if (message != 0x0312 || wParam.ToInt32() is not (HotKeyId or SelectionHotKeyId) || disposed) return IntPtr.Zero;
         handled = true;
-        window.Dispatcher.BeginInvoke(new Action(async () => await window.QuickRegisterAsync()));
+        bool selection = wParam.ToInt32() == SelectionHotKeyId;
+        window.Dispatcher.BeginInvoke(new Action(async () =>
+            await (selection ? window.RegisterSelectionAsync() : window.QuickRegisterAsync())));
         return IntPtr.Zero;
     }
 
@@ -189,9 +219,10 @@ internal sealed class TrayHost : IDisposable
         disposed = true;
         window.TrayStatusChanged -= UpdateSyncStatus;
         window.PreferencesChanged -= ApplyPreferences;
+        window.RegistrationNotice -= ShowRegistrationNotice;
         if (source is { IsDisposed: false })
         {
-            if (activeShortcut != QuickRegistrationShortcut.Disabled) UnregisterHotKey(source.Handle, HotKeyId);
+            ReleaseShortcuts();
             source.RemoveHook(HandleHotKey);
         }
         notification.Visible = false;

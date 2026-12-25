@@ -33,12 +33,14 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           dotnet build ./src/ImeSync.Cli/ImeSync.Cli.csproj -c Release
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build ./tools/Extras/Extras.csproj -c Release
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       # SettingsRecoveryChecks uses the installed Microsoft IME, so it runs on a developer PC instead.
       - name: オフラインの自動検証
         shell: pwsh
         run: |
-          foreach ($check in 'CloudMergeChecks', 'CloudSyncChecks', 'ImeSyncCliChecks', 'LocalSyncChecks', 'WordCopyChecks') {
+          foreach ($check in 'CloudMergeChecks', 'CloudSyncChecks', 'ExtrasChecks', 'ImeSyncCliChecks', 'LocalSyncChecks', 'WordCopyChecks') {
               dotnet run --project "./tests/$check" -c Release
               if ($LASTEXITCODE) { throw "$check に失敗しました。" }
           }

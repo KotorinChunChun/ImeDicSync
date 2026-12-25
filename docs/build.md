@@ -24,6 +24,14 @@ pwsh -File ./scripts/Publish-ImeSync.ps1 -OutputDirectory ./out/ImeDicSync-check
 
 アプリのバージョンはリポジトリ直下の `Directory.Build.props` の `Version` だけで管理します。GUI・CLI・ウィンドウタイトル・GitHub通信の識別子はこの値を参照します。発行したDLLとPDBには、ビルドしたPCのフォルダーパスを含めません。
 
+## 付属ツールを発行する
+
+付属ツールは本体と別に発行します。`out/ImeDicSync-Extras-v0.1.0-win-x64-lite/` とZIP、SHA-256を作ります。使い方は [extras.md](extras.md) にあります。
+
+```powershell
+pwsh -File ./scripts/Publish-Extras.ps1
+```
+
 ## GitHubブラウザー認証を含める
 
 配布者が GitHub App を登録し、デバイスフローを有効にします。辞書同期用にリポジトリの **Contents** に読み書きを許可します。アプリから新規作成する場合は **Repository creation** の書き込みも許可します。Webhook を使用しない構成が可能です。各利用者はGitHub上でアプリに辞書同期用のリポジトリを許可します。
@@ -46,6 +54,8 @@ pwsh -File ./scripts/Publish-ImeSync.ps1 -GitHubAppClientId 'Iv1.example123' -Gi
 | GUIの表示・画面操作、トレイ・自動起動 | 変更した画面か操作を1台で起動して確認する。 |
 | CLIの引数・出力・終了コード | `ImeSyncCliChecks` を実行するか、変更したコマンドを直接確認する。 |
 | 辞書の登録・削除・取り込み、PC内の辞書同期 | `LocalSyncChecks` の該当範囲を確認する。変更が純正辞書への書き込みや変換候補への反映に及ぶ場合は、対象のIMEと操作を1台で実測する。 |
+| 選択中の文字の登録 | `LocalSyncChecks` で文字の分け方を確認する。取得方法を変えた場合は、テキスト欄・ブラウザー・表計算・ターミナルでショートカットを実測する。 |
+| ATOK・Mozc・CorvusSKKとの同期 | `LocalSyncChecks` と `ImeSyncCliChecks` で形式と差分を確認する。いずれも一時フォルダーのファイルを使う。書き込みや再読み込みの方法を変えた場合は、対象のIMEを導入して実測する。 |
 | 辞書全体・選択語の単発コピー | `WordCopyChecks` でコピー4方向、品詞・コメントの選択、変更検知時刻の扱いと再試行を確認する。 |
 | 同期設定の退避・初期化・復元 | `SettingsRecoveryChecks` で管理ファイルの破損・欠落、復元後の初回同期と辞書の保持を隔離して確認する。 |
 | GitHub認証・リポジトリの作成や選択、クラウド接続 | `CloudSyncChecks` の模擬通信か、変更した設定操作を確認する。権限やAPIの挙動が変更点である場合は、該当操作だけを試験用の接続先で確認する。 |
@@ -53,8 +63,15 @@ pwsh -File ./scripts/Publish-ImeSync.ps1 -GitHubAppClientId 'Iv1.example123' -Gi
 | 競合の検出・解決・マージ | `CloudMergeChecks` で変更した競合条件を確認する。送受信後の適用経路も変えた場合は `CloudSyncChecks` で確認する。 |
 | 同期データの形式・暗号化 | `CloudSyncChecks` の形式情報と暗号化の確認（フォルダー型と模擬GitHub）を実行する。 |
 | アンインストール、Google日本語入力の版の許可 | `LocalSyncChecks` の該当範囲を確認する。実際の資格情報や設定フォルダーを消す操作は実行しない。 |
+| 付属ツール（`tools/Extras`） | `ExtrasChecks` を実行する。辞書はメモリ上の試験用で、IMEには触れない。 |
 | ビルド・配布 | 変更した発行方式でビルドし、ZIPの内容やその方式での起動を確認する。 |
 | 公開するファイル・コミット | `pwsh -File ./scripts/Test-PublicTree.ps1 -AllCommits` で公開前の検査を行う。 |
+
+実物のIMEで試すときの注意：
+
+- `IMESYNC_STATE_DIRECTORY` で設定フォルダーを分けても、Microsoft IMEの辞書は分かれない。試験用に作った辞書の単語は既定の辞書にも投影されるため、常駐中のImeDicSyncがあると同期相手へ広がる。先に常駐を終了する。
+- パッケージ化されたアプリ（MSIX）の中から起動すると、`%APPDATA%` に新しく作るフォルダーがそのアプリ専用の場所に移される。通常のターミナルから実行する。
+- `mozc_server.exe` は直接起動すると終了する。`mozc_tool.exe --mode=config_dialog` を開くと、正規の手順で起動する。
 
 自動検証を1群だけ実行する例です。通常は実機用の `IMESYNC_TEST_GITHUB_*` を設定していないセッションで実行します。
 
@@ -67,7 +84,7 @@ dotnet run --project ./tests/LocalSyncChecks -c Release
 リリースで全機能の回帰をまとめて確認する場合に使います。
 
 ```powershell
-foreach ($check in 'CloudMergeChecks', 'CloudSyncChecks', 'ImeSyncCliChecks', 'LocalSyncChecks', 'SettingsRecoveryChecks', 'WordCopyChecks') {
+foreach ($check in 'CloudMergeChecks', 'CloudSyncChecks', 'ExtrasChecks', 'ImeSyncCliChecks', 'LocalSyncChecks', 'SettingsRecoveryChecks', 'WordCopyChecks') {
     dotnet run --project "./tests/$check" -c Release
 }
 ```

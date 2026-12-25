@@ -20,13 +20,15 @@ internal sealed partial class LocalDictionaryService : IDisposable
 
     public LocalDictionaryService(string stateDirectory, IDictionaryProvider microsoft, IDictionaryProvider google,
         Func<bool> needsGoogleReload, Action reloadGoogle, Action? openGoogleTool = null,
-        CloudSyncService? cloudSync = null, Action? openMicrosoftTool = null)
+        CloudSyncService? cloudSync = null, Action? openMicrosoftTool = null, IReadOnlyList<IExternalIme>? externalImes = null)
     {
         providers = new[] { microsoft, google }.ToDictionary(provider => provider.Kind);
         store = new SyncProfileStore(stateDirectory);
         recovery = new SettingsRecoveryStore(stateDirectory);
         backups = new DictionaryBackupStore(stateDirectory);
         preferences = new UserPreferencesStore(stateDirectory);
+        externalStore = new ExternalImeStore(stateDirectory);
+        this.externalImes = externalImes ?? [];
         cloud = cloudSync ?? new CloudSyncService(stateDirectory);
         this.needsGoogleReload = needsGoogleReload;
         this.reloadGoogle = reloadGoogle;
@@ -55,11 +57,11 @@ internal sealed partial class LocalDictionaryService : IDisposable
         return ToState(view, profile);
     });
 
-    public Task<LocalDictionaryState> SyncAsync() => Run(() => SyncWithCloud(force: true));
+    public Task<LocalDictionaryState> SyncAsync() => Run(() => SyncExternalImes(SyncWithCloud(force: true)));
 
     public Task<LocalDictionaryState> SyncLocalAsync() => Run(() => Synchronize(store.Read()));
 
-    public Task<LocalDictionaryState> AutoSyncAsync() => Run(() => SyncWithCloud(force: false));
+    public Task<LocalDictionaryState> AutoSyncAsync() => Run(() => SyncExternalImes(SyncWithCloud(force: false)));
 
     public Task<CloudSettingsView> GetCloudStateAsync() => Run(CloudState);
 

@@ -13,10 +13,12 @@ internal sealed partial class LocalDictionaryService
     });
 
     public Task<UserPreferences> UpdateUserPreferencesAsync(int localSeconds, int cloudSeconds, bool includeExisting,
-        bool notifyProblems, int backupGenerations, QuickRegistrationShortcut shortcut) => Run(() =>
+        bool notifyProblems, int backupGenerations, QuickRegistrationShortcut shortcut,
+        QuickRegistrationShortcut selectionShortcut) => Run(() =>
     {
         var current = preferences.Read() with { LocalIntervalSeconds = localSeconds, CloudIntervalSeconds = cloudSeconds,
-            IncludeExistingWords = includeExisting, NotifyProblems = notifyProblems, BackupGenerations = backupGenerations, Shortcut = shortcut };
+            IncludeExistingWords = includeExisting, NotifyProblems = notifyProblems, BackupGenerations = backupGenerations, Shortcut = shortcut,
+            SelectionShortcut = selectionShortcut };
         preferences.Save(current);
         cloud.SetPollInterval(cloudSeconds);
         return current;

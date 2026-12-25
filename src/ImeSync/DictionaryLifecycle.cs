@@ -546,7 +546,7 @@ internal sealed partial class LocalDictionaryService
         return code;
     }
 
-    private static string ReadExportText(string path)
+    internal static string ReadExportText(string path)
     {
         const int maxBytes = 64 * 1024 * 1024;
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);

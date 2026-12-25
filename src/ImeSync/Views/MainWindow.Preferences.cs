@@ -49,6 +49,7 @@ internal partial class MainWindow
         switch (page)
         {
             case "cloud": await OpenCloudAsync(0); break;
+            case "external": await OpenExternalImesAsync(); break;
             case "repair": SettingsRepair_Click(this, new RoutedEventArgs()); break;
             case "backup": DictionaryBackup_Click(this, new RoutedEventArgs()); break;
             case "diagnostics": StatusDetails_Click(this, new RoutedEventArgs()); break;

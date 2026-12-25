@@ -226,6 +226,7 @@
                                         <MenuItem x:Name="BackupMenuItem" Header="バックアップ・復元" Click="DictionaryBackup_Click" />
                                         <MenuItem x:Name="ExportMenuItem" Header="辞書を書き出す" Click="DictionaryExport_Click" />
                                         <MenuItem Header="保留を確認" Click="DictionaryHold_Click" />
+                                        <MenuItem Header="ATOK・ほかのIME" Click="ExternalImes_Click" AutomationProperties.AutomationId="OpenExternalImes" />
                                         <Separator />
                                         <MenuItem Header="同期設定の修復" Click="SettingsRepair_Click" AutomationProperties.AutomationId="OpenSettingsRepair" />
                                     </ContextMenu>
@@ -285,7 +286,7 @@
                                 <ColumnDefinition Width="1.1*" />
                                 <ColumnDefinition Width="Auto" />
                             </Grid.ColumnDefinitions>
-                            <Label Content="よみ" Padding="0,0,0,2" Target="{Binding ElementName=ReadingInput}" />
+                            <Label x:Name="ReadingCaption" Content="よみ" Padding="0,0,0,2" Target="{Binding ElementName=ReadingInput}" />
                             <Label Grid.Column="1" Content="単語" Padding="0,0,0,2" Target="{Binding ElementName=SurfaceInput}" />
                             <Label Grid.Column="2" Content="品詞" Padding="0,0,0,2" Target="{Binding ElementName=PartInput}" />
                             <Label Grid.Column="3" Content="コメント" Padding="0,0,0,2" Target="{Binding ElementName=CommentInput}" />
